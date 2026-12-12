@@ -10,8 +10,13 @@ import (
 )
 
 // keepaliveInterval is how often a live lease is refreshed (CONTRACT.md step
-// 6: "Keepalive every 15s").
-const keepaliveInterval = 15 * time.Second
+// 6: "Keepalive every 15s"). Var rather than const so unit tests can use a
+// shorter tick.
+var keepaliveInterval = 15 * time.Second
+
+// statusPollInterval is how often pollUntilDone queries Status while a lease
+// is PENDING. Var rather than const so unit tests can use a shorter tick.
+var statusPollInterval = 2 * time.Second
 
 // defaultStartupTimeout bounds Status polling when a fixture description
 // omits (or zeroes) startup_timeout_seconds.
@@ -40,10 +45,12 @@ func (e *fixtureFailedError) Error() string {
 	return fmt.Sprintf("fixture %q: lease %s: %s", e.FixtureName, e.Status, strings.Join(e.Messages, "; "))
 }
 
-// acquireLease calls TakeLease for one fixture, polling Status if the
-// coordinator returns PENDING, and starts a background Keepalive loop once
-// the lease is SUCCEEDED. On FAILED it returns a *fixtureFailedError carrying
-// the messages and access credentials for debugging.
+// acquireLease calls TakeLease for one fixture, starts a background Keepalive
+// loop as soon as a lease ID is returned so long-starting fixtures do not
+// expire while PENDING, and polls Status until the lease settles. If
+// acquisition fails or the context is cancelled, the Keepalive loop is stopped
+// and the lease is released. On FAILED it returns a *fixtureFailedError
+// carrying the messages and access credentials for debugging.
 func acquireLease(
 	ctx context.Context,
 	client systemtestpb.CoordinatorServiceClient,
@@ -66,6 +73,32 @@ func acquireLease(
 	status, leaseID := resp.GetStatus(), resp.GetLeaseId()
 	outputs, creds, messages := resp.GetOutputs(), resp.GetCredentials(), resp.GetMessages()
 
+	leaseCtx, cancelKeepalive := context.WithCancel(context.Background())
+	keepaliveDone := make(chan struct{})
+	if leaseID != "" {
+		go func() {
+			defer close(keepaliveDone)
+			keepaliveLoop(leaseCtx, client, leaseID)
+		}()
+	} else {
+		close(keepaliveDone)
+	}
+	stopKeepalive := func() {
+		cancelKeepalive()
+		<-keepaliveDone
+	}
+	lease := &activeLease{ID: leaseID, stop: stopKeepalive}
+	succeeded := false
+	defer func() {
+		if !succeeded {
+			if leaseID != "" {
+				releaseLease(client, lease)
+			} else {
+				stopKeepalive()
+			}
+		}
+	}()
+
 	if status == systemtestpb.LeaseStatus_PENDING {
 		if startupTimeout <= 0 {
 			startupTimeout = defaultStartupTimeout
@@ -87,20 +120,20 @@ func acquireLease(
 		}
 	}
 
-	leaseCtx, cancel := context.WithCancel(context.Background())
-	go keepaliveLoop(leaseCtx, client, leaseID)
-
-	return &activeLease{ID: leaseID, Outputs: outputs, Credentials: creds, stop: cancel}, nil
+	lease.Outputs = outputs
+	lease.Credentials = creds
+	succeeded = true
+	return lease, nil
 }
 
-// pollUntilDone polls Status every 2s until the lease reaches a terminal
-// state (SUCCEEDED/FAILED) or ctx is done.
+// pollUntilDone polls Status every statusPollInterval until the lease reaches
+// a terminal state (SUCCEEDED/FAILED) or ctx is done.
 func pollUntilDone(
 	ctx context.Context,
 	client systemtestpb.CoordinatorServiceClient,
 	leaseID string,
 ) (systemtestpb.LeaseStatus, map[string]*systemtestpb.Value, map[string]*systemtestpb.Value, []string, error) {
-	ticker := time.NewTicker(2 * time.Second)
+	ticker := time.NewTicker(statusPollInterval)
 	defer ticker.Stop()
 	for {
 		select {
