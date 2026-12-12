@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "runner",
@@ -17,7 +17,7 @@ go_library(
         "run.go",
     ],
     importpath = "github.com/hermeticbuild/rules_systemtest/src/runner/pkg/runner",
-    visibility = ["//runner:__subpackages__"],
+    visibility = ["//visibility:public"],
     deps = [
         "//proto:systemtest_go_proto",
         "@com_github_google_uuid//:uuid",
@@ -27,4 +27,11 @@ go_library(
         "@org_golang_google_protobuf//encoding/protojson",
         "@rules_go//go/runfiles",
     ],
+)
+
+go_test(
+    name = "runner_test",
+    srcs = ["run_test.go"],
+    embed = [":runner"],
+    deps = ["//proto:systemtest_go_proto"],
 )

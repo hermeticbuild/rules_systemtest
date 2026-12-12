@@ -129,7 +129,8 @@ func (r *Runner) execute(ctx context.Context, args *RunArgs) (int, error) {
 
 	hookLeases := make([]*Lease, 0, len(fixtures))
 	for _, fx := range fixtures {
-		al, err := acquireLease(ctx, client, fx, clientID, cfg.LeaseTTLSeconds, startupTimeout)
+		fxTimeout := effectiveStartupTimeout(startupTimeout, fx.Description)
+		al, err := acquireLease(ctx, client, fx, clientID, cfg.LeaseTTLSeconds, fxTimeout)
 		if err != nil {
 			return 0, err
 		}
@@ -191,4 +192,16 @@ func (r *Runner) execute(ctx context.Context, args *RunArgs) (int, error) {
 	}
 
 	return exitCode, nil
+}
+
+// effectiveStartupTimeout returns the startup timeout for a single fixture,
+// honoring the fixture description's startup_timeout_seconds when it exceeds
+// the runner's default timeout.
+func effectiveStartupTimeout(defaultTimeout time.Duration, desc *systemtestpb.FixtureDescription) time.Duration {
+	if fxSecs := desc.GetStartupTimeoutSeconds(); fxSecs > 0 {
+		if fxTimeout := time.Duration(fxSecs) * time.Second; fxTimeout > defaultTimeout {
+			return fxTimeout
+		}
+	}
+	return defaultTimeout
 }
