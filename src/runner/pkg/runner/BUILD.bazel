@@ -31,7 +31,13 @@ go_library(
 
 go_test(
     name = "runner_test",
-    srcs = ["run_test.go"],
+    srcs = [
+        "lease_test.go",
+        "run_test.go",
+    ],
     embed = [":runner"],
-    deps = ["//proto:systemtest_go_proto"],
+    deps = [
+        "//proto:systemtest_go_proto",
+        "@org_golang_google_grpc//:grpc",
+    ],
 )
