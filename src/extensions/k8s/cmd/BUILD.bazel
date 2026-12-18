@@ -1,0 +1,12 @@
+load("@rules_go//go:def.bzl", "go_binary")
+
+go_binary(
+    name = "k8s",
+    srcs = ["main.go"],
+    visibility = ["//visibility:public"],
+    deps = [
+        "//extensions/k8s",
+        "//proto:systemtest_go_proto",
+        "//sdk/go/systemtest/ext",
+    ],
+)

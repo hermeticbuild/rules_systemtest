@@ -8,6 +8,7 @@ runner with a single run_config.json (design "The systemtest test rule").
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load(":config.bzl", "COORDINATOR_MODE_LOCAL")
+load(":extension.bzl", "SystemtestRunnerExtensionInfo")
 load(":fixture.bzl", "SystemtestFixtureInfo")
 
 _RUNNER_TOOLCHAIN_TYPE = "//systemtest/toolchains:runner_toolchain_type"
@@ -30,6 +31,14 @@ def _rlocation(ctx, file):
     if file.short_path.startswith("../"):
         return file.short_path[len("../"):]
     return ctx.workspace_name + "/" + file.short_path
+
+def _extension_config(ctx, ext):
+    return {
+        "name": ext.name,
+        "binary_path": _rlocation(ctx, ext.binary),
+        "args": ext.args,
+        "consumes": ext.consumes,
+    }
 
 def _resolve(ctx, toolchain_type, field, what):
     toolchain = ctx.toolchains[toolchain_type]
@@ -61,8 +70,15 @@ def _systemtest_impl(ctx):
         fixtures_config.append({
             "name": info.fixture_name,
             "description_path": _rlocation(ctx, info.description_file),
+            "extensions": [_extension_config(ctx, e) for e in info.extensions],
         })
         all_runfiles = all_runfiles.merge(info.runfiles)
+        for ext in info.extensions:
+            all_runfiles = all_runfiles.merge(ext.runfiles)
+
+    test_extensions = [t[SystemtestRunnerExtensionInfo] for t in ctx.attr.extensions]
+    for ext in test_extensions:
+        all_runfiles = all_runfiles.merge(ext.runfiles)
 
     run_config = {
         "systemtest_label": str(ctx.label),
@@ -71,6 +87,7 @@ def _systemtest_impl(ctx):
         "lease_ttl_seconds": 60,
         "startup_timeout_seconds": 300,
         "fixtures": fixtures_config,
+        "extensions": [_extension_config(ctx, e) for e in test_extensions],
         "test": {
             "binary_path": _rlocation(ctx, inner_test),
             "args": ctx.attr.test_args,
@@ -103,7 +120,7 @@ def _systemtest_impl(ctx):
 
     return [
         DefaultInfo(executable = launcher, runfiles = all_runfiles),
-        RunEnvironmentInfo(inherited_environment = ["XML_OUTPUT_FILE"]),
+        RunEnvironmentInfo(inherited_environment = ["XML_OUTPUT_FILE", "TEST_UNDECLARED_OUTPUTS_DIR"]),
     ]
 
 _systemtest_test = rule(
@@ -119,6 +136,10 @@ _systemtest_test = rule(
         "fixtures": attr.label_list(
             providers = [SystemtestFixtureInfo],
             doc = "Fixtures to lease for the duration of the test.",
+        ),
+        "extensions": attr.label_list(
+            providers = [SystemtestRunnerExtensionInfo],
+            doc = "Per-test runner extensions (handed all leases).",
         ),
         "test_args": attr.string_list(doc = "Extra args passed to the inner test."),
         "test_env": attr.string_dict(doc = "Extra env for the inner test."),

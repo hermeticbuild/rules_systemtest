@@ -1,0 +1,41 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+load("@rules_systemtest//systemtest:defs.bzl", "systemtest_runner_extension")
+
+go_library(
+    name = "k8s",
+    srcs = ["k8s.go"],
+    importpath = "github.com/hermeticbuild/rules_systemtest/src/extensions/k8s",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//proto:systemtest_go_proto",
+        "@io_k8s_api//core/v1:core",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1:meta",
+        "@io_k8s_apimachinery//pkg/util/intstr",
+        "@io_k8s_client_go//kubernetes",
+        "@io_k8s_client_go//rest",
+        "@io_k8s_client_go//tools/clientcmd",
+        "@io_k8s_client_go//tools/portforward",
+        "@io_k8s_client_go//transport/spdy",
+    ],
+)
+
+go_test(
+    name = "k8s_test",
+    srcs = ["k8s_test.go"],
+    embed = [":k8s"],
+    deps = [
+        "@io_k8s_api//core/v1:core",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1:meta",
+        "@io_k8s_apimachinery//pkg/util/intstr",
+        "@io_k8s_client_go//kubernetes/fake",
+    ],
+)
+
+# The port-forward runner extension, attached to every k8s_fixture (see
+# //plugins/k8s:defs.bzl).
+systemtest_runner_extension(
+    name = "ext",
+    binary = "//extensions/k8s/cmd:k8s",
+    consumes = ["systemtest.k8s_tunnel/v1"],
+    visibility = ["//visibility:public"],
+)

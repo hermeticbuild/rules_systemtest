@@ -1,33 +1,23 @@
 //! Stub `CoordinatorPlugin` server for the rules_systemtest scaffold.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 
-use anyhow::{Context, Result};
-use clap::Parser;
+use anyhow::Result;
 use serde_json::{Map, Value as JsonValue, json};
-use tokio::net::UnixListener;
-use tokio_stream::wrappers::UnixListenerStream;
-use tonic::{Request, Response, Status, transport::Server};
+use systemtest_sdk::{BeginResult, Description, RunnerExtension};
+use tonic::{Request, Response, Status};
 
 use systemtest_proto::systemtest::v1::{
-    CreateRequest, CreateResponse, DescribeResponse, DescribeResponses, DestroyRequest,
-    DestroyResponse, Empty, GetFixtureInfoRequest, GetFixtureInfoResponse, InstanceStatus,
-    IssueAccessCredentialsRequest, IssueAccessCredentialsResponse, ReleaseAccessCredentialsRequest,
-    ResourcePool, ResourceRequests, Value,
-    coordinator_plugin_server::{CoordinatorPlugin, CoordinatorPluginServer},
+    BeginExtRequest, CreateRequest, CreateResponse, DescribeResponse, DescribeResponses,
+    DestroyRequest, DestroyResponse, Empty, EndExtRequest, FixtureDescription,
+    GetFixtureInfoRequest, GetFixtureInfoResponse, InstanceStatus, IssueAccessCredentialsRequest,
+    IssueAccessCredentialsResponse, ReleaseAccessCredentialsRequest, ResourcePool,
+    ResourceRequests, Value,
+    coordinator_plugin_server::CoordinatorPlugin,
     value::{SchemaBlob, Value as ValueKind},
 };
 
 const IMPL_ID: &str = "@rules_systemtest//fixtures:dummy";
-
-#[derive(Parser, Debug)]
-#[command(name = "plugin")]
-struct Args {
-    /// Unix domain socket to serve `CoordinatorPlugin` on.
-    #[arg(long = "socket")]
-    socket: PathBuf,
-}
 
 struct StubPlugin;
 
@@ -206,25 +196,35 @@ fn ports_schema_blob(ports_input: &str) -> Vec<u8> {
     serde_json::to_vec(&json!({ "ports": ports })).unwrap_or_default()
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
-    let args = Args::parse();
+/// A trivial no-op runner extension: always-on (empty `consumes`), changes
+/// nothing. It exists so this one binary can be pointed at as both a
+/// `systemtest_plugin` and a `systemtest_runner_extension`.
+struct NoopExt;
 
-    if let Some(parent) = args.socket.parent() {
-        std::fs::create_dir_all(parent)
-            .with_context(|| format!("creating plugin socket dir {parent:?}"))?;
+impl RunnerExtension for NoopExt {
+    fn describe(&mut self) -> Result<Description> {
+        Ok(Description {
+            name: "dummy".to_string(),
+            version: "0.0.1".to_string(),
+            consumes: vec![],
+        })
     }
-    let _ = std::fs::remove_file(&args.socket);
 
-    let listener = UnixListener::bind(&args.socket)
-        .with_context(|| format!("binding plugin socket at {:?}", args.socket))?;
-    let incoming = UnixListenerStream::new(listener);
+    fn pre(&mut self, fixture: FixtureDescription) -> Result<FixtureDescription> {
+        Ok(fixture)
+    }
 
-    Server::builder()
-        .add_service(CoordinatorPluginServer::new(StubPlugin))
-        .serve_with_incoming(incoming)
-        .await
-        .context("plugin server exited")?;
+    fn begin(&mut self, _req: BeginExtRequest) -> Result<BeginResult> {
+        Ok(BeginResult::default())
+    }
 
-    Ok(())
+    fn end(&mut self, _req: EndExtRequest) -> Result<()> {
+        Ok(())
+    }
+}
+
+/// Combined binary: `serve-backend --socket <path>` (also the bare
+/// `--socket <path>` form the coordinator uses) or `serve-runner-ext`.
+fn main() -> Result<()> {
+    systemtest_sdk::run(StubPlugin, NoopExt)
 }

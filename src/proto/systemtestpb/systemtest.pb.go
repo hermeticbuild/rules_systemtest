@@ -1817,6 +1817,898 @@ func (x *ReleaseAccessCredentialsRequest) GetIssuedHandle() []byte {
 	return nil
 }
 
+type RunnerExtRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RequestId uint64                 `protobuf:"varint,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Types that are valid to be assigned to Body:
+	//
+	//	*RunnerExtRequest_Describe
+	//	*RunnerExtRequest_Pre
+	//	*RunnerExtRequest_Begin
+	//	*RunnerExtRequest_End
+	Body          isRunnerExtRequest_Body `protobuf_oneof:"body"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunnerExtRequest) Reset() {
+	*x = RunnerExtRequest{}
+	mi := &file_proto_systemtest_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunnerExtRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunnerExtRequest) ProtoMessage() {}
+
+func (x *RunnerExtRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunnerExtRequest.ProtoReflect.Descriptor instead.
+func (*RunnerExtRequest) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *RunnerExtRequest) GetRequestId() uint64 {
+	if x != nil {
+		return x.RequestId
+	}
+	return 0
+}
+
+func (x *RunnerExtRequest) GetBody() isRunnerExtRequest_Body {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *RunnerExtRequest) GetDescribe() *DescribeExtRequest {
+	if x != nil {
+		if x, ok := x.Body.(*RunnerExtRequest_Describe); ok {
+			return x.Describe
+		}
+	}
+	return nil
+}
+
+func (x *RunnerExtRequest) GetPre() *PreExtRequest {
+	if x != nil {
+		if x, ok := x.Body.(*RunnerExtRequest_Pre); ok {
+			return x.Pre
+		}
+	}
+	return nil
+}
+
+func (x *RunnerExtRequest) GetBegin() *BeginExtRequest {
+	if x != nil {
+		if x, ok := x.Body.(*RunnerExtRequest_Begin); ok {
+			return x.Begin
+		}
+	}
+	return nil
+}
+
+func (x *RunnerExtRequest) GetEnd() *EndExtRequest {
+	if x != nil {
+		if x, ok := x.Body.(*RunnerExtRequest_End); ok {
+			return x.End
+		}
+	}
+	return nil
+}
+
+type isRunnerExtRequest_Body interface {
+	isRunnerExtRequest_Body()
+}
+
+type RunnerExtRequest_Describe struct {
+	Describe *DescribeExtRequest `protobuf:"bytes,2,opt,name=describe,proto3,oneof"`
+}
+
+type RunnerExtRequest_Pre struct {
+	Pre *PreExtRequest `protobuf:"bytes,3,opt,name=pre,proto3,oneof"`
+}
+
+type RunnerExtRequest_Begin struct {
+	Begin *BeginExtRequest `protobuf:"bytes,4,opt,name=begin,proto3,oneof"`
+}
+
+type RunnerExtRequest_End struct {
+	End *EndExtRequest `protobuf:"bytes,5,opt,name=end,proto3,oneof"`
+}
+
+func (*RunnerExtRequest_Describe) isRunnerExtRequest_Body() {}
+
+func (*RunnerExtRequest_Pre) isRunnerExtRequest_Body() {}
+
+func (*RunnerExtRequest_Begin) isRunnerExtRequest_Body() {}
+
+func (*RunnerExtRequest_End) isRunnerExtRequest_Body() {}
+
+type RunnerExtResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RequestId uint64                 `protobuf:"varint,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Error     *RunnerExtError        `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	// Types that are valid to be assigned to Body:
+	//
+	//	*RunnerExtResponse_Describe
+	//	*RunnerExtResponse_Pre
+	//	*RunnerExtResponse_Begin
+	//	*RunnerExtResponse_End
+	Body          isRunnerExtResponse_Body `protobuf_oneof:"body"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunnerExtResponse) Reset() {
+	*x = RunnerExtResponse{}
+	mi := &file_proto_systemtest_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunnerExtResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunnerExtResponse) ProtoMessage() {}
+
+func (x *RunnerExtResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunnerExtResponse.ProtoReflect.Descriptor instead.
+func (*RunnerExtResponse) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *RunnerExtResponse) GetRequestId() uint64 {
+	if x != nil {
+		return x.RequestId
+	}
+	return 0
+}
+
+func (x *RunnerExtResponse) GetError() *RunnerExtError {
+	if x != nil {
+		return x.Error
+	}
+	return nil
+}
+
+func (x *RunnerExtResponse) GetBody() isRunnerExtResponse_Body {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *RunnerExtResponse) GetDescribe() *DescribeExtResponse {
+	if x != nil {
+		if x, ok := x.Body.(*RunnerExtResponse_Describe); ok {
+			return x.Describe
+		}
+	}
+	return nil
+}
+
+func (x *RunnerExtResponse) GetPre() *PreExtResponse {
+	if x != nil {
+		if x, ok := x.Body.(*RunnerExtResponse_Pre); ok {
+			return x.Pre
+		}
+	}
+	return nil
+}
+
+func (x *RunnerExtResponse) GetBegin() *BeginExtResponse {
+	if x != nil {
+		if x, ok := x.Body.(*RunnerExtResponse_Begin); ok {
+			return x.Begin
+		}
+	}
+	return nil
+}
+
+func (x *RunnerExtResponse) GetEnd() *EndExtResponse {
+	if x != nil {
+		if x, ok := x.Body.(*RunnerExtResponse_End); ok {
+			return x.End
+		}
+	}
+	return nil
+}
+
+type isRunnerExtResponse_Body interface {
+	isRunnerExtResponse_Body()
+}
+
+type RunnerExtResponse_Describe struct {
+	Describe *DescribeExtResponse `protobuf:"bytes,3,opt,name=describe,proto3,oneof"`
+}
+
+type RunnerExtResponse_Pre struct {
+	Pre *PreExtResponse `protobuf:"bytes,4,opt,name=pre,proto3,oneof"`
+}
+
+type RunnerExtResponse_Begin struct {
+	Begin *BeginExtResponse `protobuf:"bytes,5,opt,name=begin,proto3,oneof"`
+}
+
+type RunnerExtResponse_End struct {
+	End *EndExtResponse `protobuf:"bytes,6,opt,name=end,proto3,oneof"`
+}
+
+func (*RunnerExtResponse_Describe) isRunnerExtResponse_Body() {}
+
+func (*RunnerExtResponse_Pre) isRunnerExtResponse_Body() {}
+
+func (*RunnerExtResponse_Begin) isRunnerExtResponse_Body() {}
+
+func (*RunnerExtResponse_End) isRunnerExtResponse_Body() {}
+
+type RunnerExtError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Message       string                 `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	Retryable     bool                   `protobuf:"varint,2,opt,name=retryable,proto3" json:"retryable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunnerExtError) Reset() {
+	*x = RunnerExtError{}
+	mi := &file_proto_systemtest_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunnerExtError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunnerExtError) ProtoMessage() {}
+
+func (x *RunnerExtError) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunnerExtError.ProtoReflect.Descriptor instead.
+func (*RunnerExtError) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *RunnerExtError) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *RunnerExtError) GetRetryable() bool {
+	if x != nil {
+		return x.Retryable
+	}
+	return false
+}
+
+type DescribeExtRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ProtocolVersion uint32                 `protobuf:"varint,1,opt,name=protocol_version,json=protocolVersion,proto3" json:"protocol_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *DescribeExtRequest) Reset() {
+	*x = DescribeExtRequest{}
+	mi := &file_proto_systemtest_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeExtRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeExtRequest) ProtoMessage() {}
+
+func (x *DescribeExtRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeExtRequest.ProtoReflect.Descriptor instead.
+func (*DescribeExtRequest) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *DescribeExtRequest) GetProtocolVersion() uint32 {
+	if x != nil {
+		return x.ProtocolVersion
+	}
+	return 0
+}
+
+type DescribeExtResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Name            string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Version         string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	Consumes        []string               `protobuf:"bytes,3,rep,name=consumes,proto3" json:"consumes,omitempty"`
+	ProtocolVersion uint32                 `protobuf:"varint,4,opt,name=protocol_version,json=protocolVersion,proto3" json:"protocol_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *DescribeExtResponse) Reset() {
+	*x = DescribeExtResponse{}
+	mi := &file_proto_systemtest_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeExtResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeExtResponse) ProtoMessage() {}
+
+func (x *DescribeExtResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeExtResponse.ProtoReflect.Descriptor instead.
+func (*DescribeExtResponse) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *DescribeExtResponse) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DescribeExtResponse) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *DescribeExtResponse) GetConsumes() []string {
+	if x != nil {
+		return x.Consumes
+	}
+	return nil
+}
+
+func (x *DescribeExtResponse) GetProtocolVersion() uint32 {
+	if x != nil {
+		return x.ProtocolVersion
+	}
+	return 0
+}
+
+type PreExtRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Fixture       *FixtureDescription    `protobuf:"bytes,1,opt,name=fixture,proto3" json:"fixture,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreExtRequest) Reset() {
+	*x = PreExtRequest{}
+	mi := &file_proto_systemtest_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreExtRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreExtRequest) ProtoMessage() {}
+
+func (x *PreExtRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreExtRequest.ProtoReflect.Descriptor instead.
+func (*PreExtRequest) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *PreExtRequest) GetFixture() *FixtureDescription {
+	if x != nil {
+		return x.Fixture
+	}
+	return nil
+}
+
+type PreExtResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Fixture       *FixtureDescription    `protobuf:"bytes,1,opt,name=fixture,proto3" json:"fixture,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreExtResponse) Reset() {
+	*x = PreExtResponse{}
+	mi := &file_proto_systemtest_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreExtResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreExtResponse) ProtoMessage() {}
+
+func (x *PreExtResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreExtResponse.ProtoReflect.Descriptor instead.
+func (*PreExtResponse) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *PreExtResponse) GetFixture() *FixtureDescription {
+	if x != nil {
+		return x.Fixture
+	}
+	return nil
+}
+
+type FixtureLease struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FixtureName   string                 `protobuf:"bytes,1,opt,name=fixture_name,json=fixtureName,proto3" json:"fixture_name,omitempty"`
+	Outputs       map[string]*Value      `protobuf:"bytes,2,rep,name=outputs,proto3" json:"outputs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Credentials   map[string]*Value      `protobuf:"bytes,3,rep,name=credentials,proto3" json:"credentials,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FixtureLease) Reset() {
+	*x = FixtureLease{}
+	mi := &file_proto_systemtest_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FixtureLease) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FixtureLease) ProtoMessage() {}
+
+func (x *FixtureLease) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FixtureLease.ProtoReflect.Descriptor instead.
+func (*FixtureLease) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *FixtureLease) GetFixtureName() string {
+	if x != nil {
+		return x.FixtureName
+	}
+	return ""
+}
+
+func (x *FixtureLease) GetOutputs() map[string]*Value {
+	if x != nil {
+		return x.Outputs
+	}
+	return nil
+}
+
+func (x *FixtureLease) GetCredentials() map[string]*Value {
+	if x != nil {
+		return x.Credentials
+	}
+	return nil
+}
+
+type BeginExtRequest struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Leases               []*FixtureLease        `protobuf:"bytes,1,rep,name=leases,proto3" json:"leases,omitempty"`
+	UndeclaredOutputsDir string                 `protobuf:"bytes,2,opt,name=undeclared_outputs_dir,json=undeclaredOutputsDir,proto3" json:"undeclared_outputs_dir,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *BeginExtRequest) Reset() {
+	*x = BeginExtRequest{}
+	mi := &file_proto_systemtest_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginExtRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginExtRequest) ProtoMessage() {}
+
+func (x *BeginExtRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginExtRequest.ProtoReflect.Descriptor instead.
+func (*BeginExtRequest) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *BeginExtRequest) GetLeases() []*FixtureLease {
+	if x != nil {
+		return x.Leases
+	}
+	return nil
+}
+
+func (x *BeginExtRequest) GetUndeclaredOutputsDir() string {
+	if x != nil {
+		return x.UndeclaredOutputsDir
+	}
+	return ""
+}
+
+type BeginExtResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Env           map[string]string      `protobuf:"bytes,1,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	ArgvPrefix    []string               `protobuf:"bytes,2,rep,name=argv_prefix,json=argvPrefix,proto3" json:"argv_prefix,omitempty"`
+	Endpoints     []*ResolvedEndpoint    `protobuf:"bytes,3,rep,name=endpoints,proto3" json:"endpoints,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginExtResponse) Reset() {
+	*x = BeginExtResponse{}
+	mi := &file_proto_systemtest_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginExtResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginExtResponse) ProtoMessage() {}
+
+func (x *BeginExtResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginExtResponse.ProtoReflect.Descriptor instead.
+func (*BeginExtResponse) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *BeginExtResponse) GetEnv() map[string]string {
+	if x != nil {
+		return x.Env
+	}
+	return nil
+}
+
+func (x *BeginExtResponse) GetArgvPrefix() []string {
+	if x != nil {
+		return x.ArgvPrefix
+	}
+	return nil
+}
+
+func (x *BeginExtResponse) GetEndpoints() []*ResolvedEndpoint {
+	if x != nil {
+		return x.Endpoints
+	}
+	return nil
+}
+
+type ResolvedEndpoint struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FixtureName   string                 `protobuf:"bytes,1,opt,name=fixture_name,json=fixtureName,proto3" json:"fixture_name,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Host          string                 `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
+	Port          uint32                 `protobuf:"varint,4,opt,name=port,proto3" json:"port,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolvedEndpoint) Reset() {
+	*x = ResolvedEndpoint{}
+	mi := &file_proto_systemtest_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolvedEndpoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolvedEndpoint) ProtoMessage() {}
+
+func (x *ResolvedEndpoint) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolvedEndpoint.ProtoReflect.Descriptor instead.
+func (*ResolvedEndpoint) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *ResolvedEndpoint) GetFixtureName() string {
+	if x != nil {
+		return x.FixtureName
+	}
+	return ""
+}
+
+func (x *ResolvedEndpoint) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ResolvedEndpoint) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *ResolvedEndpoint) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+type EndExtRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Outcome       *TestOutcome           `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Collect       bool                   `protobuf:"varint,2,opt,name=collect,proto3" json:"collect,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndExtRequest) Reset() {
+	*x = EndExtRequest{}
+	mi := &file_proto_systemtest_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndExtRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndExtRequest) ProtoMessage() {}
+
+func (x *EndExtRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndExtRequest.ProtoReflect.Descriptor instead.
+func (*EndExtRequest) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *EndExtRequest) GetOutcome() *TestOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
+func (x *EndExtRequest) GetCollect() bool {
+	if x != nil {
+		return x.Collect
+	}
+	return false
+}
+
+type EndExtResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndExtResponse) Reset() {
+	*x = EndExtResponse{}
+	mi := &file_proto_systemtest_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndExtResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndExtResponse) ProtoMessage() {}
+
+func (x *EndExtResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndExtResponse.ProtoReflect.Descriptor instead.
+func (*EndExtResponse) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{39}
+}
+
+type TestOutcome struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ExitCode      int32                  `protobuf:"varint,1,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	DurationMs    int64                  `protobuf:"varint,2,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	ExtensionDied bool                   `protobuf:"varint,3,opt,name=extension_died,json=extensionDied,proto3" json:"extension_died,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestOutcome) Reset() {
+	*x = TestOutcome{}
+	mi := &file_proto_systemtest_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestOutcome) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestOutcome) ProtoMessage() {}
+
+func (x *TestOutcome) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_systemtest_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestOutcome.ProtoReflect.Descriptor instead.
+func (*TestOutcome) Descriptor() ([]byte, []int) {
+	return file_proto_systemtest_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *TestOutcome) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *TestOutcome) GetDurationMs() int64 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *TestOutcome) GetExtensionDied() bool {
+	if x != nil {
+		return x.ExtensionDied
+	}
+	return false
+}
+
 type Value_SchemaBlob struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SchemaId      string                 `protobuf:"bytes,1,opt,name=schema_id,json=schemaId,proto3" json:"schema_id,omitempty"`
@@ -1827,7 +2719,7 @@ type Value_SchemaBlob struct {
 
 func (x *Value_SchemaBlob) Reset() {
 	*x = Value_SchemaBlob{}
-	mi := &file_proto_systemtest_proto_msgTypes[27]
+	mi := &file_proto_systemtest_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1839,7 +2731,7 @@ func (x *Value_SchemaBlob) String() string {
 func (*Value_SchemaBlob) ProtoMessage() {}
 
 func (x *Value_SchemaBlob) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_systemtest_proto_msgTypes[27]
+	mi := &file_proto_systemtest_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2023,7 +2915,73 @@ const file_proto_systemtest_proto_rawDesc = "" +
 	"\x1fReleaseAccessCredentialsRequest\x12\x17\n" +
 	"\aimpl_id\x18\x01 \x01(\tR\x06implId\x12#\n" +
 	"\rinstance_data\x18\x02 \x01(\fR\finstanceData\x12#\n" +
-	"\rissued_handle\x18\x03 \x01(\fR\fissuedHandle*O\n" +
+	"\rissued_handle\x18\x03 \x01(\fR\fissuedHandle\"\x96\x02\n" +
+	"\x10RunnerExtRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\x04R\trequestId\x12?\n" +
+	"\bdescribe\x18\x02 \x01(\v2!.systemtest.v1.DescribeExtRequestH\x00R\bdescribe\x120\n" +
+	"\x03pre\x18\x03 \x01(\v2\x1c.systemtest.v1.PreExtRequestH\x00R\x03pre\x126\n" +
+	"\x05begin\x18\x04 \x01(\v2\x1e.systemtest.v1.BeginExtRequestH\x00R\x05begin\x120\n" +
+	"\x03end\x18\x05 \x01(\v2\x1c.systemtest.v1.EndExtRequestH\x00R\x03endB\x06\n" +
+	"\x04body\"\xd0\x02\n" +
+	"\x11RunnerExtResponse\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\x04R\trequestId\x123\n" +
+	"\x05error\x18\x02 \x01(\v2\x1d.systemtest.v1.RunnerExtErrorR\x05error\x12@\n" +
+	"\bdescribe\x18\x03 \x01(\v2\".systemtest.v1.DescribeExtResponseH\x00R\bdescribe\x121\n" +
+	"\x03pre\x18\x04 \x01(\v2\x1d.systemtest.v1.PreExtResponseH\x00R\x03pre\x127\n" +
+	"\x05begin\x18\x05 \x01(\v2\x1f.systemtest.v1.BeginExtResponseH\x00R\x05begin\x121\n" +
+	"\x03end\x18\x06 \x01(\v2\x1d.systemtest.v1.EndExtResponseH\x00R\x03endB\x06\n" +
+	"\x04body\"H\n" +
+	"\x0eRunnerExtError\x12\x18\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage\x12\x1c\n" +
+	"\tretryable\x18\x02 \x01(\bR\tretryable\"?\n" +
+	"\x12DescribeExtRequest\x12)\n" +
+	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\"\x8a\x01\n" +
+	"\x13DescribeExtResponse\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1a\n" +
+	"\bconsumes\x18\x03 \x03(\tR\bconsumes\x12)\n" +
+	"\x10protocol_version\x18\x04 \x01(\rR\x0fprotocolVersion\"L\n" +
+	"\rPreExtRequest\x12;\n" +
+	"\afixture\x18\x01 \x01(\v2!.systemtest.v1.FixtureDescriptionR\afixture\"M\n" +
+	"\x0ePreExtResponse\x12;\n" +
+	"\afixture\x18\x01 \x01(\v2!.systemtest.v1.FixtureDescriptionR\afixture\"\xed\x02\n" +
+	"\fFixtureLease\x12!\n" +
+	"\ffixture_name\x18\x01 \x01(\tR\vfixtureName\x12B\n" +
+	"\aoutputs\x18\x02 \x03(\v2(.systemtest.v1.FixtureLease.OutputsEntryR\aoutputs\x12N\n" +
+	"\vcredentials\x18\x03 \x03(\v2,.systemtest.v1.FixtureLease.CredentialsEntryR\vcredentials\x1aP\n" +
+	"\fOutputsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12*\n" +
+	"\x05value\x18\x02 \x01(\v2\x14.systemtest.v1.ValueR\x05value:\x028\x01\x1aT\n" +
+	"\x10CredentialsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12*\n" +
+	"\x05value\x18\x02 \x01(\v2\x14.systemtest.v1.ValueR\x05value:\x028\x01\"|\n" +
+	"\x0fBeginExtRequest\x123\n" +
+	"\x06leases\x18\x01 \x03(\v2\x1b.systemtest.v1.FixtureLeaseR\x06leases\x124\n" +
+	"\x16undeclared_outputs_dir\x18\x02 \x01(\tR\x14undeclaredOutputsDir\"\xe6\x01\n" +
+	"\x10BeginExtResponse\x12:\n" +
+	"\x03env\x18\x01 \x03(\v2(.systemtest.v1.BeginExtResponse.EnvEntryR\x03env\x12\x1f\n" +
+	"\vargv_prefix\x18\x02 \x03(\tR\n" +
+	"argvPrefix\x12=\n" +
+	"\tendpoints\x18\x03 \x03(\v2\x1f.systemtest.v1.ResolvedEndpointR\tendpoints\x1a6\n" +
+	"\bEnvEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"q\n" +
+	"\x10ResolvedEndpoint\x12!\n" +
+	"\ffixture_name\x18\x01 \x01(\tR\vfixtureName\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04host\x18\x03 \x01(\tR\x04host\x12\x12\n" +
+	"\x04port\x18\x04 \x01(\rR\x04port\"_\n" +
+	"\rEndExtRequest\x124\n" +
+	"\aoutcome\x18\x01 \x01(\v2\x1a.systemtest.v1.TestOutcomeR\aoutcome\x12\x18\n" +
+	"\acollect\x18\x02 \x01(\bR\acollect\"\x10\n" +
+	"\x0eEndExtResponse\"r\n" +
+	"\vTestOutcome\x12\x1b\n" +
+	"\texit_code\x18\x01 \x01(\x05R\bexitCode\x12\x1f\n" +
+	"\vduration_ms\x18\x02 \x01(\x03R\n" +
+	"durationMs\x12%\n" +
+	"\x0eextension_died\x18\x03 \x01(\bR\rextensionDied*O\n" +
 	"\vLeaseStatus\x12\x18\n" +
 	"\x14LEASE_STATUS_UNKNOWN\x10\x00\x12\v\n" +
 	"\aPENDING\x10\x01\x12\r\n" +
@@ -2065,7 +3023,7 @@ func file_proto_systemtest_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_systemtest_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_proto_systemtest_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_proto_systemtest_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_proto_systemtest_proto_goTypes = []any{
 	(LeaseStatus)(0),                        // 0: systemtest.v1.LeaseStatus
 	(InstanceStatus)(0),                     // 1: systemtest.v1.InstanceStatus
@@ -2096,84 +3054,120 @@ var file_proto_systemtest_proto_goTypes = []any{
 	(*IssueAccessCredentialsRequest)(nil),   // 26: systemtest.v1.IssueAccessCredentialsRequest
 	(*IssueAccessCredentialsResponse)(nil),  // 27: systemtest.v1.IssueAccessCredentialsResponse
 	(*ReleaseAccessCredentialsRequest)(nil), // 28: systemtest.v1.ReleaseAccessCredentialsRequest
-	(*Value_SchemaBlob)(nil),                // 29: systemtest.v1.Value.SchemaBlob
-	nil,                                     // 30: systemtest.v1.FixtureDescription.InputsEntry
-	nil,                                     // 31: systemtest.v1.TakeLeaseResponse.OutputsEntry
-	nil,                                     // 32: systemtest.v1.TakeLeaseResponse.CredentialsEntry
-	nil,                                     // 33: systemtest.v1.StatusResponse.OutputsEntry
-	nil,                                     // 34: systemtest.v1.StatusResponse.CredentialsEntry
-	nil,                                     // 35: systemtest.v1.DescribeResponse.SchemasEntry
-	nil,                                     // 36: systemtest.v1.CreationMetadata.LabelsEntry
-	nil,                                     // 37: systemtest.v1.CreateRequest.InputsEntry
-	nil,                                     // 38: systemtest.v1.CreateResponse.OutputsEntry
-	nil,                                     // 39: systemtest.v1.GetFixtureInfoResponse.OutputsEntry
-	nil,                                     // 40: systemtest.v1.IssueAccessCredentialsResponse.CredentialsEntry
+	(*RunnerExtRequest)(nil),                // 29: systemtest.v1.RunnerExtRequest
+	(*RunnerExtResponse)(nil),               // 30: systemtest.v1.RunnerExtResponse
+	(*RunnerExtError)(nil),                  // 31: systemtest.v1.RunnerExtError
+	(*DescribeExtRequest)(nil),              // 32: systemtest.v1.DescribeExtRequest
+	(*DescribeExtResponse)(nil),             // 33: systemtest.v1.DescribeExtResponse
+	(*PreExtRequest)(nil),                   // 34: systemtest.v1.PreExtRequest
+	(*PreExtResponse)(nil),                  // 35: systemtest.v1.PreExtResponse
+	(*FixtureLease)(nil),                    // 36: systemtest.v1.FixtureLease
+	(*BeginExtRequest)(nil),                 // 37: systemtest.v1.BeginExtRequest
+	(*BeginExtResponse)(nil),                // 38: systemtest.v1.BeginExtResponse
+	(*ResolvedEndpoint)(nil),                // 39: systemtest.v1.ResolvedEndpoint
+	(*EndExtRequest)(nil),                   // 40: systemtest.v1.EndExtRequest
+	(*EndExtResponse)(nil),                  // 41: systemtest.v1.EndExtResponse
+	(*TestOutcome)(nil),                     // 42: systemtest.v1.TestOutcome
+	(*Value_SchemaBlob)(nil),                // 43: systemtest.v1.Value.SchemaBlob
+	nil,                                     // 44: systemtest.v1.FixtureDescription.InputsEntry
+	nil,                                     // 45: systemtest.v1.TakeLeaseResponse.OutputsEntry
+	nil,                                     // 46: systemtest.v1.TakeLeaseResponse.CredentialsEntry
+	nil,                                     // 47: systemtest.v1.StatusResponse.OutputsEntry
+	nil,                                     // 48: systemtest.v1.StatusResponse.CredentialsEntry
+	nil,                                     // 49: systemtest.v1.DescribeResponse.SchemasEntry
+	nil,                                     // 50: systemtest.v1.CreationMetadata.LabelsEntry
+	nil,                                     // 51: systemtest.v1.CreateRequest.InputsEntry
+	nil,                                     // 52: systemtest.v1.CreateResponse.OutputsEntry
+	nil,                                     // 53: systemtest.v1.GetFixtureInfoResponse.OutputsEntry
+	nil,                                     // 54: systemtest.v1.IssueAccessCredentialsResponse.CredentialsEntry
+	nil,                                     // 55: systemtest.v1.FixtureLease.OutputsEntry
+	nil,                                     // 56: systemtest.v1.FixtureLease.CredentialsEntry
+	nil,                                     // 57: systemtest.v1.BeginExtResponse.EnvEntry
 }
 var file_proto_systemtest_proto_depIdxs = []int32{
-	29, // 0: systemtest.v1.Value.schema_blob:type_name -> systemtest.v1.Value.SchemaBlob
+	43, // 0: systemtest.v1.Value.schema_blob:type_name -> systemtest.v1.Value.SchemaBlob
 	3,  // 1: systemtest.v1.Sharing.unrestricted:type_name -> systemtest.v1.Empty
 	3,  // 2: systemtest.v1.Sharing.client_restricted:type_name -> systemtest.v1.Empty
 	3,  // 3: systemtest.v1.Sharing.single_use:type_name -> systemtest.v1.Empty
-	30, // 4: systemtest.v1.FixtureDescription.inputs:type_name -> systemtest.v1.FixtureDescription.InputsEntry
+	44, // 4: systemtest.v1.FixtureDescription.inputs:type_name -> systemtest.v1.FixtureDescription.InputsEntry
 	4,  // 5: systemtest.v1.FixtureDescription.sharing:type_name -> systemtest.v1.Sharing
 	5,  // 6: systemtest.v1.TakeLeaseRequest.fixture:type_name -> systemtest.v1.FixtureDescription
 	0,  // 7: systemtest.v1.TakeLeaseResponse.status:type_name -> systemtest.v1.LeaseStatus
-	31, // 8: systemtest.v1.TakeLeaseResponse.outputs:type_name -> systemtest.v1.TakeLeaseResponse.OutputsEntry
-	32, // 9: systemtest.v1.TakeLeaseResponse.credentials:type_name -> systemtest.v1.TakeLeaseResponse.CredentialsEntry
+	45, // 8: systemtest.v1.TakeLeaseResponse.outputs:type_name -> systemtest.v1.TakeLeaseResponse.OutputsEntry
+	46, // 9: systemtest.v1.TakeLeaseResponse.credentials:type_name -> systemtest.v1.TakeLeaseResponse.CredentialsEntry
 	0,  // 10: systemtest.v1.StatusResponse.status:type_name -> systemtest.v1.LeaseStatus
-	33, // 11: systemtest.v1.StatusResponse.outputs:type_name -> systemtest.v1.StatusResponse.OutputsEntry
-	34, // 12: systemtest.v1.StatusResponse.credentials:type_name -> systemtest.v1.StatusResponse.CredentialsEntry
+	47, // 11: systemtest.v1.StatusResponse.outputs:type_name -> systemtest.v1.StatusResponse.OutputsEntry
+	48, // 12: systemtest.v1.StatusResponse.credentials:type_name -> systemtest.v1.StatusResponse.CredentialsEntry
 	15, // 13: systemtest.v1.DescribeResponses.responses:type_name -> systemtest.v1.DescribeResponse
-	35, // 14: systemtest.v1.DescribeResponse.schemas:type_name -> systemtest.v1.DescribeResponse.SchemasEntry
-	36, // 15: systemtest.v1.CreationMetadata.labels:type_name -> systemtest.v1.CreationMetadata.LabelsEntry
-	37, // 16: systemtest.v1.CreateRequest.inputs:type_name -> systemtest.v1.CreateRequest.InputsEntry
+	49, // 14: systemtest.v1.DescribeResponse.schemas:type_name -> systemtest.v1.DescribeResponse.SchemasEntry
+	50, // 15: systemtest.v1.CreationMetadata.labels:type_name -> systemtest.v1.CreationMetadata.LabelsEntry
+	51, // 16: systemtest.v1.CreateRequest.inputs:type_name -> systemtest.v1.CreateRequest.InputsEntry
 	16, // 17: systemtest.v1.CreateRequest.metadata:type_name -> systemtest.v1.CreationMetadata
-	38, // 18: systemtest.v1.CreateResponse.outputs:type_name -> systemtest.v1.CreateResponse.OutputsEntry
+	52, // 18: systemtest.v1.CreateResponse.outputs:type_name -> systemtest.v1.CreateResponse.OutputsEntry
 	22, // 19: systemtest.v1.CreateResponse.consumed:type_name -> systemtest.v1.ResourcePool
 	1,  // 20: systemtest.v1.GetFixtureInfoResponse.status:type_name -> systemtest.v1.InstanceStatus
-	39, // 21: systemtest.v1.GetFixtureInfoResponse.outputs:type_name -> systemtest.v1.GetFixtureInfoResponse.OutputsEntry
+	53, // 21: systemtest.v1.GetFixtureInfoResponse.outputs:type_name -> systemtest.v1.GetFixtureInfoResponse.OutputsEntry
 	22, // 22: systemtest.v1.GetFixtureInfoResponse.consumed:type_name -> systemtest.v1.ResourcePool
 	21, // 23: systemtest.v1.ResourcePool.resources:type_name -> systemtest.v1.ResourceAmount
 	22, // 24: systemtest.v1.ResourceRequests.consumes:type_name -> systemtest.v1.ResourcePool
-	40, // 25: systemtest.v1.IssueAccessCredentialsResponse.credentials:type_name -> systemtest.v1.IssueAccessCredentialsResponse.CredentialsEntry
-	2,  // 26: systemtest.v1.FixtureDescription.InputsEntry.value:type_name -> systemtest.v1.Value
-	2,  // 27: systemtest.v1.TakeLeaseResponse.OutputsEntry.value:type_name -> systemtest.v1.Value
-	2,  // 28: systemtest.v1.TakeLeaseResponse.CredentialsEntry.value:type_name -> systemtest.v1.Value
-	2,  // 29: systemtest.v1.StatusResponse.OutputsEntry.value:type_name -> systemtest.v1.Value
-	2,  // 30: systemtest.v1.StatusResponse.CredentialsEntry.value:type_name -> systemtest.v1.Value
-	2,  // 31: systemtest.v1.CreateRequest.InputsEntry.value:type_name -> systemtest.v1.Value
-	2,  // 32: systemtest.v1.CreateResponse.OutputsEntry.value:type_name -> systemtest.v1.Value
-	2,  // 33: systemtest.v1.GetFixtureInfoResponse.OutputsEntry.value:type_name -> systemtest.v1.Value
-	2,  // 34: systemtest.v1.IssueAccessCredentialsResponse.CredentialsEntry.value:type_name -> systemtest.v1.Value
-	6,  // 35: systemtest.v1.CoordinatorService.TakeLease:input_type -> systemtest.v1.TakeLeaseRequest
-	8,  // 36: systemtest.v1.CoordinatorService.Keepalive:input_type -> systemtest.v1.KeepaliveRequest
-	10, // 37: systemtest.v1.CoordinatorService.ReleaseLease:input_type -> systemtest.v1.ReleaseRequest
-	12, // 38: systemtest.v1.CoordinatorService.Status:input_type -> systemtest.v1.StatusRequest
-	3,  // 39: systemtest.v1.CoordinatorPlugin.DescribePlugin:input_type -> systemtest.v1.Empty
-	17, // 40: systemtest.v1.CoordinatorPlugin.GetResourcePool:input_type -> systemtest.v1.CreateRequest
-	17, // 41: systemtest.v1.CoordinatorPlugin.GetResourceRequests:input_type -> systemtest.v1.CreateRequest
-	17, // 42: systemtest.v1.CoordinatorPlugin.CreateFixture:input_type -> systemtest.v1.CreateRequest
-	19, // 43: systemtest.v1.CoordinatorPlugin.GetFixtureInfo:input_type -> systemtest.v1.GetFixtureInfoRequest
-	24, // 44: systemtest.v1.CoordinatorPlugin.DestroyFixture:input_type -> systemtest.v1.DestroyRequest
-	26, // 45: systemtest.v1.CoordinatorPlugin.IssueAccessCredentials:input_type -> systemtest.v1.IssueAccessCredentialsRequest
-	28, // 46: systemtest.v1.CoordinatorPlugin.ReleaseAccessCredentials:input_type -> systemtest.v1.ReleaseAccessCredentialsRequest
-	7,  // 47: systemtest.v1.CoordinatorService.TakeLease:output_type -> systemtest.v1.TakeLeaseResponse
-	9,  // 48: systemtest.v1.CoordinatorService.Keepalive:output_type -> systemtest.v1.KeepaliveResponse
-	11, // 49: systemtest.v1.CoordinatorService.ReleaseLease:output_type -> systemtest.v1.ReleaseResponse
-	13, // 50: systemtest.v1.CoordinatorService.Status:output_type -> systemtest.v1.StatusResponse
-	14, // 51: systemtest.v1.CoordinatorPlugin.DescribePlugin:output_type -> systemtest.v1.DescribeResponses
-	22, // 52: systemtest.v1.CoordinatorPlugin.GetResourcePool:output_type -> systemtest.v1.ResourcePool
-	23, // 53: systemtest.v1.CoordinatorPlugin.GetResourceRequests:output_type -> systemtest.v1.ResourceRequests
-	18, // 54: systemtest.v1.CoordinatorPlugin.CreateFixture:output_type -> systemtest.v1.CreateResponse
-	20, // 55: systemtest.v1.CoordinatorPlugin.GetFixtureInfo:output_type -> systemtest.v1.GetFixtureInfoResponse
-	25, // 56: systemtest.v1.CoordinatorPlugin.DestroyFixture:output_type -> systemtest.v1.DestroyResponse
-	27, // 57: systemtest.v1.CoordinatorPlugin.IssueAccessCredentials:output_type -> systemtest.v1.IssueAccessCredentialsResponse
-	3,  // 58: systemtest.v1.CoordinatorPlugin.ReleaseAccessCredentials:output_type -> systemtest.v1.Empty
-	47, // [47:59] is the sub-list for method output_type
-	35, // [35:47] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	54, // 25: systemtest.v1.IssueAccessCredentialsResponse.credentials:type_name -> systemtest.v1.IssueAccessCredentialsResponse.CredentialsEntry
+	32, // 26: systemtest.v1.RunnerExtRequest.describe:type_name -> systemtest.v1.DescribeExtRequest
+	34, // 27: systemtest.v1.RunnerExtRequest.pre:type_name -> systemtest.v1.PreExtRequest
+	37, // 28: systemtest.v1.RunnerExtRequest.begin:type_name -> systemtest.v1.BeginExtRequest
+	40, // 29: systemtest.v1.RunnerExtRequest.end:type_name -> systemtest.v1.EndExtRequest
+	31, // 30: systemtest.v1.RunnerExtResponse.error:type_name -> systemtest.v1.RunnerExtError
+	33, // 31: systemtest.v1.RunnerExtResponse.describe:type_name -> systemtest.v1.DescribeExtResponse
+	35, // 32: systemtest.v1.RunnerExtResponse.pre:type_name -> systemtest.v1.PreExtResponse
+	38, // 33: systemtest.v1.RunnerExtResponse.begin:type_name -> systemtest.v1.BeginExtResponse
+	41, // 34: systemtest.v1.RunnerExtResponse.end:type_name -> systemtest.v1.EndExtResponse
+	5,  // 35: systemtest.v1.PreExtRequest.fixture:type_name -> systemtest.v1.FixtureDescription
+	5,  // 36: systemtest.v1.PreExtResponse.fixture:type_name -> systemtest.v1.FixtureDescription
+	55, // 37: systemtest.v1.FixtureLease.outputs:type_name -> systemtest.v1.FixtureLease.OutputsEntry
+	56, // 38: systemtest.v1.FixtureLease.credentials:type_name -> systemtest.v1.FixtureLease.CredentialsEntry
+	36, // 39: systemtest.v1.BeginExtRequest.leases:type_name -> systemtest.v1.FixtureLease
+	57, // 40: systemtest.v1.BeginExtResponse.env:type_name -> systemtest.v1.BeginExtResponse.EnvEntry
+	39, // 41: systemtest.v1.BeginExtResponse.endpoints:type_name -> systemtest.v1.ResolvedEndpoint
+	42, // 42: systemtest.v1.EndExtRequest.outcome:type_name -> systemtest.v1.TestOutcome
+	2,  // 43: systemtest.v1.FixtureDescription.InputsEntry.value:type_name -> systemtest.v1.Value
+	2,  // 44: systemtest.v1.TakeLeaseResponse.OutputsEntry.value:type_name -> systemtest.v1.Value
+	2,  // 45: systemtest.v1.TakeLeaseResponse.CredentialsEntry.value:type_name -> systemtest.v1.Value
+	2,  // 46: systemtest.v1.StatusResponse.OutputsEntry.value:type_name -> systemtest.v1.Value
+	2,  // 47: systemtest.v1.StatusResponse.CredentialsEntry.value:type_name -> systemtest.v1.Value
+	2,  // 48: systemtest.v1.CreateRequest.InputsEntry.value:type_name -> systemtest.v1.Value
+	2,  // 49: systemtest.v1.CreateResponse.OutputsEntry.value:type_name -> systemtest.v1.Value
+	2,  // 50: systemtest.v1.GetFixtureInfoResponse.OutputsEntry.value:type_name -> systemtest.v1.Value
+	2,  // 51: systemtest.v1.IssueAccessCredentialsResponse.CredentialsEntry.value:type_name -> systemtest.v1.Value
+	2,  // 52: systemtest.v1.FixtureLease.OutputsEntry.value:type_name -> systemtest.v1.Value
+	2,  // 53: systemtest.v1.FixtureLease.CredentialsEntry.value:type_name -> systemtest.v1.Value
+	6,  // 54: systemtest.v1.CoordinatorService.TakeLease:input_type -> systemtest.v1.TakeLeaseRequest
+	8,  // 55: systemtest.v1.CoordinatorService.Keepalive:input_type -> systemtest.v1.KeepaliveRequest
+	10, // 56: systemtest.v1.CoordinatorService.ReleaseLease:input_type -> systemtest.v1.ReleaseRequest
+	12, // 57: systemtest.v1.CoordinatorService.Status:input_type -> systemtest.v1.StatusRequest
+	3,  // 58: systemtest.v1.CoordinatorPlugin.DescribePlugin:input_type -> systemtest.v1.Empty
+	17, // 59: systemtest.v1.CoordinatorPlugin.GetResourcePool:input_type -> systemtest.v1.CreateRequest
+	17, // 60: systemtest.v1.CoordinatorPlugin.GetResourceRequests:input_type -> systemtest.v1.CreateRequest
+	17, // 61: systemtest.v1.CoordinatorPlugin.CreateFixture:input_type -> systemtest.v1.CreateRequest
+	19, // 62: systemtest.v1.CoordinatorPlugin.GetFixtureInfo:input_type -> systemtest.v1.GetFixtureInfoRequest
+	24, // 63: systemtest.v1.CoordinatorPlugin.DestroyFixture:input_type -> systemtest.v1.DestroyRequest
+	26, // 64: systemtest.v1.CoordinatorPlugin.IssueAccessCredentials:input_type -> systemtest.v1.IssueAccessCredentialsRequest
+	28, // 65: systemtest.v1.CoordinatorPlugin.ReleaseAccessCredentials:input_type -> systemtest.v1.ReleaseAccessCredentialsRequest
+	7,  // 66: systemtest.v1.CoordinatorService.TakeLease:output_type -> systemtest.v1.TakeLeaseResponse
+	9,  // 67: systemtest.v1.CoordinatorService.Keepalive:output_type -> systemtest.v1.KeepaliveResponse
+	11, // 68: systemtest.v1.CoordinatorService.ReleaseLease:output_type -> systemtest.v1.ReleaseResponse
+	13, // 69: systemtest.v1.CoordinatorService.Status:output_type -> systemtest.v1.StatusResponse
+	14, // 70: systemtest.v1.CoordinatorPlugin.DescribePlugin:output_type -> systemtest.v1.DescribeResponses
+	22, // 71: systemtest.v1.CoordinatorPlugin.GetResourcePool:output_type -> systemtest.v1.ResourcePool
+	23, // 72: systemtest.v1.CoordinatorPlugin.GetResourceRequests:output_type -> systemtest.v1.ResourceRequests
+	18, // 73: systemtest.v1.CoordinatorPlugin.CreateFixture:output_type -> systemtest.v1.CreateResponse
+	20, // 74: systemtest.v1.CoordinatorPlugin.GetFixtureInfo:output_type -> systemtest.v1.GetFixtureInfoResponse
+	25, // 75: systemtest.v1.CoordinatorPlugin.DestroyFixture:output_type -> systemtest.v1.DestroyResponse
+	27, // 76: systemtest.v1.CoordinatorPlugin.IssueAccessCredentials:output_type -> systemtest.v1.IssueAccessCredentialsResponse
+	3,  // 77: systemtest.v1.CoordinatorPlugin.ReleaseAccessCredentials:output_type -> systemtest.v1.Empty
+	66, // [66:78] is the sub-list for method output_type
+	54, // [54:66] is the sub-list for method input_type
+	54, // [54:54] is the sub-list for extension type_name
+	54, // [54:54] is the sub-list for extension extendee
+	0,  // [0:54] is the sub-list for field type_name
 }
 
 func init() { file_proto_systemtest_proto_init() }
@@ -2196,13 +3190,25 @@ func file_proto_systemtest_proto_init() {
 		(*FixtureDescription_BinaryPath)(nil),
 		(*FixtureDescription_ContainerRef)(nil),
 	}
+	file_proto_systemtest_proto_msgTypes[27].OneofWrappers = []any{
+		(*RunnerExtRequest_Describe)(nil),
+		(*RunnerExtRequest_Pre)(nil),
+		(*RunnerExtRequest_Begin)(nil),
+		(*RunnerExtRequest_End)(nil),
+	}
+	file_proto_systemtest_proto_msgTypes[28].OneofWrappers = []any{
+		(*RunnerExtResponse_Describe)(nil),
+		(*RunnerExtResponse_Pre)(nil),
+		(*RunnerExtResponse_Begin)(nil),
+		(*RunnerExtResponse_End)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_systemtest_proto_rawDesc), len(file_proto_systemtest_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   39,
+			NumMessages:   56,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

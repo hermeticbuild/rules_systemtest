@@ -31,3 +31,31 @@ bazel_dep(name = "rules_shell", version = "0.6.1")
 # --@protobuf//bazel/toolchains:prefer_prebuilt_protoc flag in .bazelrc, which
 # a from-source consumer wants (it skips ~1100 CppCompile actions for protobuf).
 bazel_dep(name = "protobuf", version = "35.1")
+
+# Not loaded by any BUILD here; needed so `@rules_rust//...` resolves in the
+# --@rules_rust//rust/settings:extra_exec_rustc_flag flag in .bazelrc that
+# works around an Xcode 27.2 linker bug in proc-macro builds.
+bazel_dep(name = "rules_rust", version = "0.73.0")
+
+# The marker_ext go_binary (a Go-SDK runner extension) needs
+# rules_go and the protobuf Go runtime, declared directly (same version as
+# //src/go.mod) so the root module can use_repo it.
+bazel_dep(name = "rules_go", version = "0.63.0")
+bazel_dep(name = "gazelle", version = "0.52.2")
+
+go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
+go_deps.module(
+    path = "google.golang.org/protobuf",
+    sum = "h1:AYd7cD/uASjIL6Q9LiTjz8JLcrh/88q5UObnmY3aOOE=",
+    version = "v1.36.10",
+)
+use_repo(go_deps, "org_golang_google_protobuf")
+
+# Registry for the imageupload extension (see //:registry_config_test).
+systemtest = use_extension("@rules_systemtest//systemtest:extensions.bzl", "systemtest")
+systemtest.registry(
+    insecure = True,
+    repository_prefix = "/ci/e2e/",
+    url = "registry.example.test:5000",
+)
+use_repo(systemtest, "systemtest_config")

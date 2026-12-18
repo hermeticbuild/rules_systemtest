@@ -8,6 +8,7 @@ members = [
     "plugins/dummy",
     "proto/codegen",
     "proto/systemtestrs",
+    "sdk/rust/systemtest-sdk",
 ]
 resolver = "3"
 
@@ -30,6 +31,7 @@ serde_json = "1"
 sha2 = "0.10"
 tokio = { version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", features = ["net"] }
+toml = "0.8"
 tonic = "0.12"
 tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"

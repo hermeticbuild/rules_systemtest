@@ -1,0 +1,34 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "imageupload",
+    srcs = ["imageupload.go"],
+    importpath = "github.com/hermeticbuild/rules_systemtest/src/extensions/imageupload",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//proto:systemtest_go_proto",
+        "@com_github_google_go_containerregistry//pkg/name",
+        "@com_github_google_go_containerregistry//pkg/v1:pkg",
+        "@com_github_google_go_containerregistry//pkg/v1/layout",
+        "@com_github_google_go_containerregistry//pkg/v1/remote",
+        "@com_github_google_go_containerregistry//pkg/v1/remote/transport",
+        "@org_golang_google_protobuf//proto",
+    ],
+)
+
+go_test(
+    name = "imageupload_test",
+    srcs = ["imageupload_test.go"],
+    embed = [":imageupload"],
+    deps = [
+        "//proto:systemtest_go_proto",
+        "@com_github_google_go_containerregistry//pkg/name",
+        "@com_github_google_go_containerregistry//pkg/registry",
+        "@com_github_google_go_containerregistry//pkg/v1/empty",
+        "@com_github_google_go_containerregistry//pkg/v1/layout",
+        "@com_github_google_go_containerregistry//pkg/v1/mutate",
+        "@com_github_google_go_containerregistry//pkg/v1/remote",
+        "@com_github_google_go_containerregistry//pkg/v1/types",
+        "@org_golang_google_protobuf//proto",
+    ],
+)

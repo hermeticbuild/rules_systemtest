@@ -63,8 +63,8 @@ message FixtureDescription {
     string container_ref = 3;  // remote mode: digest-pinned (unused in scaffold)
   }
   map<string, Value> inputs = 4;
-  repeated string image_inputs = 5;  // scaffold: unused
-  repeated string file_inputs = 6;   // scaffold: unused
+  repeated string image_inputs = 5;  // keys in `inputs` whose value is an OCI-layout path the imageupload extension rewrites to a digest ref
+  repeated string file_inputs = 6;   // keys in `inputs` whose value the runner inlines as file contents
   Sharing sharing = 7;
   int64 startup_timeout_seconds = 8;
   string name = 9;  // human-readable; not part of identity
@@ -146,6 +146,12 @@ message CreationMetadata {
   string fixture_id = 1;  // stable id; key idempotency on this
   string client_id = 2;
   string owner = 3;
+  // Non-identity debug metadata (e.g. the Bazel target the fixture is attached
+  // to). NOT part of the fixture fingerprint and must never affect provisioning.
+  // Plugins may surface these for debugging but should not derive behavior from
+  // them. TODO(labels-tooling): build tooling to inspect these on a live
+  // fixture; the k8s plugin deliberately does not stamp them as namespace
+  // labels (see namespaceMeta in plugins/k8s/cluster.go).
   map<string, string> labels = 4;
   uint32 attempt = 6;     // retry attempt (0-based)
 }
@@ -209,4 +215,79 @@ message ReleaseAccessCredentialsRequest {
   string impl_id = 1;
   bytes instance_data = 2;
   bytes issued_handle = 3;
+}
+
+// ---------------------------------------------------------------------------
+// Runner <-> Runner extension (length-prefixed protobuf; fd 3 = requests
+// runner->ext, fd 4 = responses ext->runner). Direction is implied by the fd,
+// so requests and responses are distinct types and neither carries a method
+// tag: the oneof variant is the method. On the wire, each direction's fd:
+//   varint(len) || RunnerExtRequest|RunnerExtResponse bytes
+// ---------------------------------------------------------------------------
+
+message RunnerExtRequest {
+  uint64 request_id = 1;        // echoed in the matching response (serial calls; sanity check)
+  oneof body {
+    DescribeExtRequest describe = 2;
+    PreExtRequest      pre      = 3;
+    BeginExtRequest    begin    = 4;
+    EndExtRequest      end      = 5;
+  }
+}
+
+message RunnerExtResponse {
+  uint64 request_id = 1;        // mirrors the request
+  RunnerExtError error = 2;     // set only on failure; body unset when error is set
+  oneof body {
+    DescribeExtResponse describe = 3;
+    PreExtResponse      pre      = 4;
+    BeginExtResponse    begin    = 5;
+    EndExtResponse      end      = 6;
+  }
+}
+
+message RunnerExtError { string message = 1; bool retryable = 2; }
+
+message DescribeExtRequest { uint32 protocol_version = 1; }
+message DescribeExtResponse {
+  string name = 1;
+  string version = 2;
+  repeated string consumes = 3;   // exact tokens, e.g. "systemtest.k8s_tunnel/v1"
+  uint32 protocol_version = 4;
+}
+
+message PreExtRequest { FixtureDescription fixture = 1; }
+// Pre may mutate the description freely; the returned description replaces the
+// one the runner leases. The coordinator fingerprints whatever the runner
+// ultimately sends, so caching stays sound regardless of what Pre changes.
+message PreExtResponse { FixtureDescription fixture = 1; }
+
+message FixtureLease {
+  string fixture_name = 1;                 // env prefix
+  map<string, Value> outputs = 2;
+  map<string, Value> credentials = 3;
+}
+message BeginExtRequest {
+  repeated FixtureLease leases = 1;        // 1 for per-fixture, N for per-test
+  string undeclared_outputs_dir = 2;       // absolute path
+}
+message BeginExtResponse {
+  map<string, string> env = 1;             // extra test env, verbatim
+  repeated string argv_prefix = 2;         // prepended to the test argv
+  repeated ResolvedEndpoint endpoints = 3;
+}
+message ResolvedEndpoint {
+  string fixture_name = 1;
+  string name = 2;
+  string host = 3;
+  uint32 port = 4;
+}
+
+message EndExtRequest { TestOutcome outcome = 1; bool collect = 2; }
+message EndExtResponse {}
+
+message TestOutcome {
+  int32 exit_code = 1;
+  int64 duration_ms = 2;
+  bool extension_died = 3;   // a *different* extension crashed mid-bracket
 }

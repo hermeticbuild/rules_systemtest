@@ -7,12 +7,13 @@ test.
 
 It provides three things:
 
-- **A Bazel rule layer** for declaring _fixtures_ (the external services a test depends on)
+- **A Bazel rule layer** for declaring fixtures (the external services a test depends on)
   and wiring them to tests.
 - **A coordinator** — a long-running service that owns fixture lifecycle, reuse, leases, and
   resource quota.
-- **A test runner** with composable hooks (image upload, port-forwarding, log capture) that
-  brackets the user's test process.
+- **A test runner** — a fixed binary that brackets the user's test process and drives
+  runner extensions: separate helper processes, in any language, that add client-side
+  behavior. Image upload and Kubernetes port-forward/log-capture ship as reference extensions.
 
 ## Why
 
@@ -61,15 +62,20 @@ The two are not exclusive. A repository can use both rulesets as appropriate.
 - **Fixture description** — the complete, content-addressed recipe for a fixture: which
   plugin builds it, and the inputs to that plugin. It fully determines the fixture's
   behavior; it is the basis of caching and reuse.
-- **Plugin** — an out-of-process gRPC service that knows how to build a kind of fixture
-  (a "Kubernetes deployment", a "local Docker container", a "database schema"). One plugin
-  binary may implement several fixture kinds.
+- **Backend plugin** (or just "plugin") — a coordinator-side, out-of-process gRPC service
+  that provisions a kind of fixture (a "Kubernetes deployment", a "local Docker container", a
+  "database schema"). One plugin binary may implement several fixture kinds.
 - **Coordinator** — the service the runner talks to. It decides whether to reuse an existing
   fixture or ask a plugin to build a new one, enforces quota, and hands leases back.
 - **Lease** — a runner's claim on a fixture for the duration of a test. Multiple leases may
   share one fixture (per policy). A lease is kept alive by heartbeats and released at the end.
 - **Runner** — the process Bazel actually executes for a test target. It obtains leases,
-  runs hooks, executes the user's test binary, and reports results.
+  drives runner extensions, executes the user's test binary, and reports results.
+- **Runner extension** — a client-side helper process the runner spawns to bracket a fixture
+  or test (e.g. the k8s port-forward extension); it is not compiled into the runner. Backend
+  plugins and runner extensions are the two extension classes, coupled to the core only by a
+  versioned output schema token: an extension declares the tokens it consumes, and the
+  runner routes a fixture's outputs to it by exact token match.
 
 **Invariant (identity).** Two fixture descriptions that are byte-for-byte identical after
 canonicalization denote the same fixture and are eligible to share one running instance. All
@@ -83,21 +89,24 @@ part of the description, or caching and reuse are unsound.
 ```
    Bazel test action
    ┌───────────────────────────┐         ┌───────────────────────┐        ┌──────────────────┐
-   │ test runner               │  gRPC   │ coordinator           │  gRPC  │ plugin           │
+   │ test runner               │  gRPC   │ coordinator           │  gRPC  │ backend plugin   │
    │  ├ establish client id    ├────────►│  ├ reuse or provision ├───────►│  ├ GetResourcePool│
    │  ├ inline file inputs     │TakeLease│  ├ quota (pools)      │Create  │  ├ GetResource…   │
-   │  ├ PreHooks (imageupload) │         │  ├ leases / sharing   │Fixture │  ├ CreateFixture  │
-   │  ├ AroundHooks (portfwd)  │◄────────┤  └ persist state      │◄───────┤  └ …              │
-   │  ├ run user test binary   │ outputs │                       │        │        │         │
-   │  └ PostHooks (logs)       │         └───────────────────────┘        └────────┼─────────┘
-   └───────────────────────────┘                                                  ▼
-                                                                             external service
-                                                                          (container, cluster, DB…)
+   │  ├ spawn runner extensions│         │  ├ leases / sharing   │Fixture │  ├ CreateFixture  │
+   │  ├ run user test binary   │◄────────┤  ├ reconcile (poll)   │◄───────┤  ├ GetFixtureInfo │
+   │  └ release leases         │ outputs │  └ persist state      │        │  └ …             │
+   └─────────────┬─────────────┘         └───────────────────────┘        └────────┼─────────┘
+                 │ fd 3 requests / fd 4 responses (length-prefixed protobuf):               ▼
+                 ▼ Describe · Pre · Begin · End                                      external service
+   ┌───────────────────────────┐                                                 (container, cluster, DB…)
+   │ runner-extension processes │
+   │  (imageupload, k8s, …)     │
+   └───────────────────────────┘
 ```
 
-The coordinator is **schema-agnostic**: it forwards a fixture's structured outputs to the
-runner verbatim and never interprets them. Only plugins (which produce outputs) and the
-runner's hooks (which consume them) understand output schemas.
+The coordinator is schema-agnostic: it forwards a fixture's structured outputs to the
+runner verbatim and never interprets them. Only plugins (which produce outputs) and runner
+extensions (which consume them) understand output schemas.
 
 ---
 
@@ -105,7 +114,7 @@ runner's hooks (which consume them) understand output schemas.
 
 ## Fixture types and the fixture rule factory
 
-A _fixture type_ is defined once with a load-time factory that returns a Bazel `rule`. In
+A fixture type is defined once with a load-time factory that returns a Bazel `rule`. In
 Bazel a rule can only be created while a `.bzl` file loads, so the factory is called at the
 top level of a `.bzl` and bound to a global; the resulting rule is then instantiated as a
 target in `BUILD` files.
@@ -139,12 +148,12 @@ docker_run(
 
 **Input kinds** (`inputs` values):
 
-| Kind                         | Meaning                                                                                                | On the wire                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| `string`, `int`, `bool`      | scalar literal                                                                                         | `Value.str`                                              |
-| `string_list`, `string_dict` | structured literal                                                                                     | `Value.str` holding JSON                                 |
-| `file`                       | an artifact whose **contents** the runner inlines before contacting the coordinator                    | `Value.str` = runfiles path; key listed in `file_inputs` |
-| `image`                      | a locally-built OCI image the `imageupload` hook pushes to a registry and replaces with an @sha256 ref | `Value.str`                                              |
+| Kind                         | Meaning                                                                                                            | On the wire                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `string`, `int`, `bool`      | scalar literal                                                                                                     | `Value.str`                                              |
+| `string_list`, `string_dict` | structured literal                                                                                                 | `Value.str` holding JSON                                 |
+| `file`                       | an artifact whose contents the runner inlines before contacting the coordinator                                    | `Value.str` = runfiles path; key listed in `file_inputs` |
+| `image`                      | a locally-built OCI image the `imageupload` runner extension pushes to a registry and replaces with an @sha256 ref | `Value.str`                                              |
 
 There is no notion of one fixture depending on another fixture's output; a fixture is a
 single plugin call. (Composing fixtures out of smaller reusable steps is intentionally out of
@@ -186,8 +195,8 @@ The launcher is the test executable Bazel runs. It sets `requires-external` (so 
 not sandbox away network access) and a generous default timeout (fixture startup counts
 against the test's wall clock).
 
-`fixtures` may list several fixtures; the runner takes **one lease per fixture** and the test
-process sees all fixtures' endpoints (see _Environment injection_).
+`fixtures` may list several fixtures; the runner takes one lease per fixture and the test
+process sees all fixtures' endpoints (see Environment injection).
 
 ## Plugins (`systemtest_plugin`)
 
@@ -210,37 +219,33 @@ At least one of `binary` (used in local mode) or `container_ref` (remote mode, m
 digest-pinned) is required. `impl_ids` lists the fixture kinds it implements; the fixture
 rule checks its `impl_id` is in this list.
 
+A plugin provides only the coordinator-side provisioning. Client-side behavior — rewriting a
+description before leasing, binding local ports, injecting env, collecting logs — is added
+separately with `systemtest_runner_extension` (a different process the runner drives), not by
+bundling it into the plugin. The two are coupled only by the output-schema tokens the
+extension `consumes`.
+
 ## The runner and coordinator toolchains
 
 The runner and the coordinator are both resolved through toolchain types
 (`@rules_systemtest//systemtest/toolchains:runner_toolchain_type`,
 `:coordinator_toolchain_type`) rather than being hardcoded labels. That is what lets the
 ruleset ship precompiled binaries by default while still allowing them to be replaced —
-either by a user's own build, or by the from-source module (see _Distribution_).
+either by a user's own build, or by the from-source module (see Distribution).
 
 Separate types per role on purpose: replacing the runner is common, replacing the
 coordinator is rare, and one bundled type would force anyone doing either to re-specify
 the other.
 
-The runner is a normal binary composed of hooks (see _The test runner_). Users can supply
-their own so they can add hooks that understand their plugins' custom output schemas.
+The runner is a fixed binary. Client-side behavior is added by writing a runner extension — a
+separate process (see The test runner) — and attaching it to a fixture type or a test. The
+separate toolchain types exist mainly for the precompiled-vs-from-source choice (see
+Distribution).
 
-```python
-go_binary(
-    name = "my_runner",
-    srcs = ["main.go"],
-    deps = ["@rules_systemtest_src//runner/pkg/runner", ...hooks...],
-)
-systemtest_runner(name = "my_systemtest_runner", binary = ":my_runner")
-systemtest_runner_toolchain(name = "my_runner_toolchain", runner = ":my_systemtest_runner")
-# in MODULE.bazel: register_toolchains("//tools:my_runner_toolchain")
-```
-
-A registered custom runner transparently replaces the built-in default: `register_toolchains`
-in the root module outranks any registration a dependency makes. **Using non-standard plugins
-means shipping a custom runner whose hooks understand those plugins' output schemas** — the
-coupling between a plugin's output schemas and the runner's hooks is a compile-time concern;
-there is no runtime schema-negotiation.
+Supporting a non-standard plugin means shipping a runner extension that understands its
+output schemas, not a custom runner. The coupling is the versioned schema token the extension
+`consumes`, matched at runtime against the fixture's outputs — there is no compile-time link
+into the runner, and consumers of the stock runner never need `rules_go`/`rules_rust`.
 
 ## Distribution
 
@@ -248,21 +253,21 @@ Two Bazel modules, released in lockstep (one BCR pull request publishes both):
 
 - **`rules_systemtest`** — the Starlark rules, the proto and its `proto_library`, the
   toolchain types, and the coordinator / api gateway / test runner / `fixturectl` as
-  _precompiled_ per-platform binaries. Its only direct dependencies are `bazel_skylib`,
+  precompiled per-platform binaries. Its only direct dependencies are `bazel_skylib`,
   `protobuf`, and `platforms`.
 - **`rules_systemtest_src`** — the source for those binaries, and therefore `rules_go`,
   `gazelle`, `rules_rust`, `rules_rust_prost`, and `crate_universe`.
 
 The split is the reason the `proto_library` lives in the ruleset while
 `go_proto_library` / `rust_prost_library` live in the source module: a consumer of the
-released ruleset must never _use_ a language ruleset, but a plugin author in any language
+released ruleset must never use a language ruleset, but a plugin author in any language
 still needs the `proto_library` to generate their own stubs. (`proto_library` requires its
 `srcs` in the same package, so exporting only the raw `.proto` would not work — plugin
 authors could not declare their own.)
 
 What the split buys is the elimination of extension evaluation and toolchain registration:
 no `go_deps` resolution against the consumer's Go module graph, no `crate_universe` repin,
-no Rust or Go toolchain download. It does not empty the module _graph_ — `protobuf`
+no Rust or Go toolchain download. It does not empty the module graph — `protobuf`
 transitively names `rules_go`, `gazelle`, and `rules_rust` — but nothing loads from them,
 so their repos are never fetched.
 
@@ -285,11 +290,15 @@ Most users use macros that hide the fixture-type definition:
 docker_fixture(name = "redis", image = "registry.example.com/redis@sha256:...",
                ports = {"main": "6379"})
 
-k8s_fixture(name = "db", kubeconfig = "//infra:kubeconfig", manifest = "db.yaml",
-            image = ":ephemeral_image")
+k8s_fixture(name = "db", manifest = "db.yaml",
+            endpoints = [{"name": "main", "target": "svc/db", "remote_port": 5432}])
 ```
 
-Each macro instantiates a built-in fixture type with the built-in plugin.
+Each macro instantiates a built-in fixture type with the built-in plugin and attaches the
+matching runner extension(s). `k8s_fixture` takes no kubeconfig input — the provisioning
+kubeconfig is operator-sourced, not a fixture input. `endpoints` lists the in-cluster
+services/pods to expose (`target: "svc/<name>"` or `"pod/<name>"`), which the k8s runner
+extension port-forwards.
 
 ## Configuration
 
@@ -310,7 +319,7 @@ These flow to the runner via the launcher script.
 - **Ephemeral (locally-built) images** are pushed by the runner and the input is rewritten to
   the resulting digest before the description reaches the coordinator; the image artifact is
   in the test action's runfiles, so rebuilding it re-runs the test.
-- **File inputs are carried by content**, not path (see _File-content inlining_), and the
+- **File inputs are carried by content**, not path (see File-content inlining), and the
   files are in the test action's runfiles.
 - **The plugin's own bytes are part of fixture identity** (the coordinator hashes the plugin
   binary / uses the digest-pinned container ref). A plugin change therefore both re-runs the
@@ -328,17 +337,20 @@ works with `go_test`, `java_test`, `py_test`, etc.
 For each `systemtest` invocation the runner:
 
 1. **Establishes client identity** (below).
-2. For each fixture: loads its description, runs **PreHooks** (which may mutate the
-   description — e.g. `imageupload`), **inlines file-input contents**, connects to the
-   coordinator, and calls `TakeLease`.
-3. **Waits for readiness.** If the fixture is being built, `TakeLease` returns `PENDING`; the
+2. **Spawns the runner extensions** (fixture-attached and per-test) and calls Describe on
+   each (a protocol-version + `consumes` handshake).
+3. For each fixture: loads its description, runs each extension's Pre (chained — each
+   returns a possibly-replaced `FixtureDescription`, e.g. `imageupload`), inlines file-input
+   contents, connects to the coordinator, and calls `TakeLease`.
+4. **Waits for readiness.** If the fixture is being built, `TakeLease` returns `PENDING`; the
    runner polls `Status` until `SUCCEEDED` (or `FAILED`), sending `Keepalive` heartbeats
    throughout. Startup time counts against the test timeout.
-4. **Sets up AroundHooks** — each returns a wrapping around the test `*exec.Cmd`
-   (e.g. `portforward` binds local ports and injects env vars). Wrappings compose
-   decorator-style.
-5. **Injects environment** from every lease's outputs (below) and runs the inner test binary.
-6. **Runs PostHooks** — e.g. `k8slogs`/`locallogs` collect fixture logs.
+5. **Begins** each extension, handing it the leases' outputs and per-lease credentials; an
+   extension returns extra env, an argv prefix, and resolved endpoints. The runner injects the
+   env and endpoint vars (below) and prepends the extensions' argv prefixes in order (the first
+   extension's is outermost), then runs the inner test binary.
+6. **Ends** each extension in reverse order (teardown; with `collect` set, writing logs to the
+   test's undeclared-outputs dir), passing the test outcome.
 7. **Releases every lease**, writes a JUnit `test.xml`, and exits with the test's code.
 
 ## Client identity
@@ -353,76 +365,95 @@ distinct between users/checkouts for isolation.
 
 A `file` input reaches the runner as a runfiles path (`Value.str`) whose key is listed in
 `FixtureDescription.file_inputs`. Before contacting the coordinator, the runner replaces each
-such value with the file's **contents** (`Value.data`). Consequences:
+such value with the file's contents (`Value.data`). Consequences:
 
 - The coordinator and plugin only ever see contents, so a remote coordinator works without
   filesystem access to the client.
 - File contents therefore participate in fixture identity (the coordinator hashes the
   content-resolved description).
 
-## Hook interfaces
+## Runner extensions
 
-Hooks are the extension surface. All three kinds are ordinary Go interfaces.
+Client-side behavior is added by runner extensions: separate processes the runner spawns,
+not code compiled into it. This is the only client-side extension surface — the runner core
+is fixed and precompiled.
 
-```go
-package runner
+The runner spawns an extension and talks to it over an inherited fd pair — fd 3 = requests
+(runner→extension), fd 4 = responses (extension→runner) — using length-prefixed protobuf. The
+extension's stdin is `/dev/null` and its stdout/stderr pass through to the runner's stderr, so
+stdout is never the protocol. The process stays alive from spawn through `End`.
 
-// PreHook runs before TakeLease and may mutate the fixture description
-// (e.g. push images and rewrite refs). Runs in registration order.
-type PreHook interface {
-    Name() string
-    BeforeLease(HookCtx, *FixtureDescription) error
+Four unary operations:
+
+```proto
+message RunnerExtRequest {
+  uint64 request_id = 1;
+  oneof body {
+    DescribeExtRequest describe = 2;
+    PreExtRequest pre = 3;
+    BeginExtRequest begin = 4;
+    EndExtRequest end = 5;
+  }
+}
+message RunnerExtResponse {
+  uint64 request_id = 1;
+  RunnerExtError error = 2;
+  oneof body {
+    DescribeExtResponse describe = 3;
+    PreExtResponse pre = 4;
+    BeginExtResponse begin = 5;
+    EndExtResponse end = 6;
+  }
 }
 
-// AroundHook brackets test execution. Setup returns a Wrapping that decorates
-// the test command; Cleanups run in reverse (defer-style).
-type AroundHook interface {
-    Name() string
-    Setup(HookCtx, *Lease) (Wrapping, error)
+message DescribeExtResponse {
+  string name = 1;
+  string version = 2;
+  repeated string consumes = 3;   // exact tokens
+  uint32 protocol_version = 4;
 }
-
-type Wrapping struct {
-    Wrap    func(*exec.Cmd) *exec.Cmd  // decorate env/args/stdio
-    Cleanup func() error               // non-nil error fails the test
+message PreExtRequest  { FixtureDescription fixture = 1; }
+message PreExtResponse { FixtureDescription fixture = 1; }   // full replacement description
+message FixtureLease {
+  string fixture_name = 1;
+  map<string,Value> outputs = 2;
+  map<string,Value> credentials = 3;
 }
-
-// PostHook runs after the test exits, before ReleaseLease.
-type PostHook interface {
-    Name() string
-    AfterTest(HookCtx, *Lease, TestResult) error
+message BeginExtRequest {
+  repeated FixtureLease leases = 1;
+  string undeclared_outputs_dir = 2;
 }
-
-type HookCtx struct {
-    Context context.Context
-    Args    RunArgs   // parsed CLI args + connection config
-    Log     Logger
+message BeginExtResponse {
+  map<string,string> env = 1;
+  repeated string argv_prefix = 2;
+  repeated ResolvedEndpoint endpoints = 3;
 }
-
-// A resolved fixture the hooks operate on. Outputs are schema-tagged Values
-// forwarded verbatim from the plugin (the coordinator does not interpret them).
-type Lease struct {
-    LeaseID     string
-    FixtureName string             // the fixture target name (env-var prefix)
-    Outputs     map[string]*Value  // by output name; each Value is typically a SchemaBlob
+message EndExtRequest {
+  TestOutcome outcome = 1;
+  bool collect = 2;
 }
-
-type TestResult struct {
-    ExitCode int
-    Duration time.Duration
-}
-
-type Runner struct { /* … */ }
-
-func New() *Runner
-func (r *Runner) WithPreHook(PreHook) *Runner
-func (r *Runner) WithAroundHook(AroundHook) *Runner
-func (r *Runner) WithPostHook(PostHook) *Runner
-func (r *Runner) Run(ctx context.Context, args RunArgs) int  // returns process exit code
 ```
 
-Hooks decide whether to fire by **inspecting the lease's outputs for a schema id they
-understand** (e.g. `portforward` fires only if an output carries the `systemtest.ports`
-schema). They never key on `impl_id`, which is an arbitrary user label.
+- **Describe** — reports `name`, `version`, the protocol version, and the `consumes` tokens.
+- **Pre** — may return a full replacement `FixtureDescription` (e.g. `imageupload` rewrites
+  image inputs to digest refs). The coordinator fingerprints whatever the runner ultimately
+  leases, so caching stays sound regardless of what Pre changes.
+- **Begin** — handed the fixture leases (each with the plugin's `outputs` and any per-lease
+  `credentials`); returns extra env, an argv prefix, and resolved endpoints that override a
+  fixture's raw host/port.
+- **End** — teardown; with `collect` set, writes logs/artifacts to the undeclared-outputs dir.
+
+**Self-gating by token.** Each extension declares the exact output-schema tokens it
+`consumes`; the runner routes a fixture to an extension only when a fixture output carries a
+matching token (exact match — tokens are versioned, e.g. `systemtest.k8s_tunnel/v1`). An
+empty `consumes` means always-on (e.g. a marker that injects a fixed env var). Extensions
+never key on `impl_id`, which is an arbitrary user label.
+
+Extensions are written against a small SDK (Go: `src/sdk/go/systemtest`; Rust:
+`src/sdk/rust/systemtest-sdk`) that handles the framing and dispatch — the author implements
+Describe/Pre/Begin/End. A single binary can serve both the backend-plugin and
+runner-extension roles, selected by argv (`serve-backend --socket <path>` /
+`serve-runner-ext`).
 
 ## Environment injection
 
@@ -435,36 +466,42 @@ REDIS_MAIN_PORT=54231
 ```
 
 The prefix is the uppercased, sanitized fixture name; this keeps multiple fixtures in one
-test distinct. Ports come from the `systemtest.ports` output (below); the `portforward` hook
-substitutes the locally-bound host/port for tunneled ports.
+test distinct. Ports come from the `systemtest.ports` output (below); a runner extension
+(e.g. the k8s port-forward extension) can return resolved endpoints from `Begin` that
+override a fixture's raw host/port with the locally-bound address.
 
-## Stock hooks
+## Reference runner extensions
 
-| Hook          | Type   | Fires when                                                    | Does                                                                                                                                                     |
-| ------------- | ------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `imageupload` | Pre    | any `image_inputs` present                                    | pushes each local image to the configured registry by digest (HEAD then PUT if absent), rewrites the input to the resolved digest ref                    |
-| `portforward` | Around | an output has schema `systemtest.ports` with a tunneled entry | binds a local port per tunneled entry (via `kubectl port-forward`), injects host/port env; cleanup tears the forwards down                               |
-| `k8slogs`     | Post   | an output has schema `systemtest.k8s_log_fetch`               | materializes a temp kubeconfig from the descriptor's contents, `kubectl logs` per pod (bounded, partial-OK), writes to the test's undeclared-outputs dir |
-| `locallogs`   | Post   | an output has schema `systemtest.local_log_fetch`             | reads the listed local files and writes them to the undeclared-outputs dir                                                                               |
+The project ships two runner extensions (which also serve as examples):
 
-## Building a custom runner
+| Extension     | Consumes                           | Does                                                                                                                                                                                                 |
+| ------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `imageupload` | always-on (acts on `image_inputs`) | In Pre: pushes each local image to the configured registry by digest (HEAD then PUT if absent), rewrites the input to the resolved digest ref.                                                       |
+| `k8s`         | `systemtest.k8s_tunnel/v1`         | In Begin: an in-process client-go SPDY port-forward to each declared service/pod, returning resolved `127.0.0.1:<local>` endpoints. In End (`collect`): a bounded tail of each forwarded pod's logs. |
 
-```go
-func main() {
-    os.Exit(runner.New().
-        WithPreHook(imageupload.FromEnv()).       // SYSTEMTEST_REGISTRY=…; no-op if unset
-        WithAroundHook(portforward.Default()).
-        WithPostHook(k8slogs.Default()).
-        WithPostHook(locallogs.Default()).
-        // your hooks, understanding your plugins' schemas:
-        WithPostHook(mylogs.Default()).
-        Run(context.Background(), runner.ParseArgs(os.Args)))
-}
+## Writing a runner extension
+
+An extension is a standalone binary built with the Go or Rust SDK; it speaks the fd 3/4
+protocol and implements Describe/Pre/Begin/End. Declare it in Starlark and attach it to a
+fixture type (the fixture factory's `extensions = [...]`) or to a single test (the
+`systemtest` rule's `extensions` attr):
+
+```python
+systemtest_runner_extension(
+    name     = "mylogs",
+    binary   = "//tools/mylogs",            # a go_binary / rust_binary you build
+    consumes = ["example.mylogs/v1"],       # the output-schema token(s) it handles
+)
 ```
 
-The hook framework is an ordinary Go library — `github.com/…/rules_systemtest/src/runner/pkg/runner`
-— so a custom runner is built with the user's own `rules_go`. The ruleset ships the default
-runner precompiled and does not require `rules_go` of anyone who uses it as-is.
+```go
+// tools/mylogs/main.go  (Go SDK: src/sdk/go/systemtest/ext)
+func main() { ext.ServeRunnerExt(&myExtension{}) }
+```
+
+Because the coupling is the schema token and not a compile-time link, adding an extension
+never rebuilds the runner, and consumers of the stock runner never need `rules_go` or
+`rules_rust`. (The Rust SDK is `src/sdk/rust/systemtest-sdk`.)
 
 ---
 
@@ -474,8 +511,8 @@ runner precompiled and does not require `rules_go` of anyone who uses it as-is.
 
 - **Local** (default). A single-process daemon managing fixtures for one workspace on one
   machine. It listens on a Unix Domain Socket at a stable per-workspace path (e.g.
-  `/tmp/systemtest/<hash-of-workspace-path>/server.sock`). State is in-memory. There is **no
-  authentication** — the socket is used only by the local user's own test processes. The
+  `/tmp/systemtest/<hash-of-workspace-path>/server.sock`). State is in-memory. There is no
+  authentication — the socket is used only by the local user's own test processes. The
   daemon is started lazily by the first runner that finds no socket (use a file lock at the
   socket path to avoid a start race between concurrent test actions).
 - **Remote.** A hosted, multi-user, multi-workspace service reached over a URL. State is in a
@@ -499,7 +536,7 @@ message TakeLeaseRequest {
   FixtureDescription fixture = 1;   // fully resolved: files inlined, images digest-pinned
   string client_id = 2;             // reuse key
   string owner = 3;                 // accounting only
-  google.protobuf.Duration ttl = 4; // lease is GC'd if not kept alive within ttl
+  int64 ttl_seconds = 4;            // lease is GC'd if not kept alive within ttl
   uint32 associated_tests_count = 5;
 }
 
@@ -508,6 +545,7 @@ message TakeLeaseResponse {
   string lease_id = 2;
   map<string, Value> outputs = 3;         // only on SUCCEEDED; forwarded verbatim from the plugin
   repeated string messages = 4;           // human-readable progress/errors
+  map<string, Value> credentials = 5;     // per-consumer access material; never persisted
 }
 
 message KeepaliveRequest  { string lease_id = 1; }
@@ -519,6 +557,7 @@ message StatusResponse {
   LeaseStatus status = 1;
   map<string, Value> outputs = 2;
   repeated string messages = 3;
+  map<string, Value> credentials = 4;     // see TakeLeaseResponse.credentials
 }
 
 enum LeaseStatus { LEASE_STATUS_UNKNOWN = 0; PENDING = 1; SUCCEEDED = 2; FAILED = 3; }
@@ -535,7 +574,6 @@ Each fixture carries a `Sharing` policy:
 
 ```proto
 message Sharing {
-  message Empty {}
   oneof use_scope {
     Empty unrestricted     = 1;  // any client_id may reuse
     Empty client_restricted = 2; // only the client_id that created it (the default)
@@ -547,10 +585,10 @@ message Sharing {
 
 **Reuse rule.** A `TakeLease` may attach to a live fixture iff:
 
-1. its **fingerprint is identical** (always required), and
+1. its fingerprint is identical (always required), and
 2. the fixture's `use_scope` admits the caller: `unrestricted` → any `client_id`;
    `client_restricted` → the same `client_id`; `single_use` → never, and
-3. a **slot is free** (`used_slots < maximum_concurrent_connections`).
+3. a slot is free (`used_slots < maximum_concurrent_connections`).
 
 Otherwise the coordinator provisions a new fixture. `client_restricted` is the default, so by
 default a fixture is private to the user that created it; `unrestricted` is the explicit
@@ -567,7 +605,7 @@ identically.) On receiving a `TakeLeaseRequest`, the coordinator:
 
 1. Takes the (already content-resolved) description: file contents inlined, image inputs
    digest-pinned.
-2. Derives the **plugin content hash**: in local mode, a hash of the plugin binary's bytes;
+2. Derives the plugin content hash: in local mode, a hash of the plugin binary's bytes;
    in remote mode, the `sha256:`-pinned `container_ref`.
 3. Canonicalizes the description deterministically (sorted map keys, fixed field order,
    canonical scalar encoding) and hashes it together with the plugin content hash.
@@ -578,19 +616,20 @@ fingerprint ⇒ a fresh fixture.
 
 ## The allocator
 
-All quota and fixture-store mutations run on a **single logical driver** so bookkeeping stays
-consistent. This does _not_ serialize provisioning — the actual `CreateFixture` calls run
+All quota and fixture-store mutations run on a single logical driver so bookkeeping stays
+consistent. This does not serialize provisioning — the actual `CreateFixture` calls run
 concurrently.
 
 ```
 on TakeLease(desc, client_id):
     fp = fingerprint(desc)                       # coordinator-computed (above)
+    profile_config = profiles.resolve(desc.profile_id).config   # opaque operator blob
     lock:
         if f := find_reusable(fp, client_id):
             f.used_slots += 1
-            return SUCCEEDED(lease→f, f.outputs)
-        pool = plugin.GetResourcePool(desc)      # register idempotently (first-wins, below)
-        need = plugin.GetResourceRequests(desc)  # estimate, >= actual
+            return SUCCEEDED(lease→f, f.outputs, f.credentials)
+        pool = plugin.GetResourcePool(desc, profile_config)      # register idempotently (first-wins)
+        need = plugin.GetResourceRequests(desc, profile_config)  # estimate, >= actual
         if not pool.can_afford(need):
             gc_idle_fixtures()                    # try to free capacity
             if still not affordable:
@@ -599,23 +638,29 @@ on TakeLease(desc, client_id):
         record = new_provisioning_record(fp, client_id, need)
     # outside the lock — concurrent:
     dispatch:
-        stream = plugin.CreateFixture(desc, metadata{fixture_id=record.id, client_id, owner})
-        on success(result): record.outputs = result.outputs; record.ready = true
-        on error(e):        record.failed = e; pool.refund(need); cache_error(fp, e)
-    return PENDING          # runner polls Status; on ready → SUCCEEDED + outputs
+        resp = plugin.CreateFixture(desc, profile_config,
+                                    metadata{fixture_id=record.id, client_id, owner, attempt})
+        record.instance_data = resp.instance_data # create is UNARY: returns once initiated
+    # the reconciler polls plugin.GetFixtureInfo(instance_data) every tick:
+    reconcile:
+        on INSTANCE_RUNNING: record.outputs = info.outputs
+                             record.credentials = plugin.IssueAccessCredentials(…)  # per lease
+                             record.ready = true
+        on INSTANCE_ERROR:   record.failed = e; pool.refund(need); cache_error(fp, e)
+    return PENDING          # runner polls Status; on ready → SUCCEEDED + outputs + credentials
 ```
 
 Notes:
 
 - **Error caching.** A fixture that fails to build has its error cached against its
-  fingerprint for an **exponentially increasing** window, so transient failures retry soon
+  fingerprint for an exponentially increasing window, so transient failures retry soon
   but a persistently-broken fixture doesn't burn resources on every test.
 - **Backpressure.** When quota is exhausted and no idle fixture can be freed, requests stay
   `PENDING` (queued) until capacity or a reusable fixture appears.
 
 ## Resource pools (quota)
 
-Each plugin declares the **single pool it operates within** for a given description, measured
+Each plugin declares the single pool it operates within for a given description, measured
 at runtime, via `GetResourcePool`:
 
 ```proto
@@ -625,16 +670,16 @@ message ResourcePool   { string pool_id = 1; repeated ResourceAmount resources =
 
 - A pool holds several resource kinds at once (e.g. cpu + memory + pods).
 - `pool_id` is derived by the plugin from the description (e.g. a cluster host, or `"local"`)
-  so concurrent fixtures over the _same_ infrastructure name the _same_ pool.
-- The coordinator **registers pools idempotently by `pool_id`, first-wins**: the first
+  so concurrent fixtures over the same infrastructure name the same pool.
+- The coordinator registers pools idempotently by `pool_id`, first-wins: the first
   measurement of a pool's capacity is authoritative; a later, conflicting measurement is
   ignored with a warning (this avoids double-counting and needs no operator config, at the
   cost of not tracking capacity that changes while fixtures are live).
 
-Consumption is **estimate-only**:
+Consumption is estimate-only:
 
-- `GetResourceRequests(desc)` returns an estimate of what the fixture will consume; it **must
-  be ≥ the actual consumption**.
+- `GetResourceRequests(desc)` returns an estimate of what the fixture will consume; it must
+  be ≥ the actual consumption.
 - The coordinator charges the estimate on create and refunds exactly it on destroy. There is
   no reconcile step. An over-generous estimate wastes capacity; that is accepted. (Quota is
   therefore advisory at the infrastructure boundary — a plugin that under-estimates can
@@ -645,12 +690,12 @@ Consumption is **estimate-only**:
 
 A fixture may be "lost" if the coordinator crashes after the plugin created it but before the
 record is persisted. To recover: the coordinator passes a stable `fixture_id` (a UUID) in
-`CreationMetadata`, and plugins **must make `CreateFixture` idempotent keyed on it** (e.g. use
+`CreationMetadata`, and plugins must make `CreateFixture` idempotent keyed on it (e.g. use
 it as the created resource's name/label). A retried create then re-attaches to the existing
 resource instead of creating a second one.
 
-The stored fixture record must also carry enough to _re-reach_ the plugin later for
-`DestroyFixture`/`HealthCheck` (the plugin reference / content hash), not just the plugin's
+The stored fixture record must also carry enough to re-reach the plugin later for
+`DestroyFixture`/`GetFixtureInfo` (the plugin reference / content hash), not just the plugin's
 opaque `instance_data`.
 
 ## Storage
@@ -683,12 +728,15 @@ service can launch. One plugin multiplexes several fixture kinds by `impl_id`.
 
 ```proto
 service CoordinatorPlugin {
-  rpc DescribePlugin(google.protobuf.Empty) returns (DescribeResponses);
-  rpc GetResourcePool(CreateRequest)  returns (ResourcePool);       // the pool it operates in
-  rpc GetResourceRequests(CreateRequest) returns (ResourceRequests);// consumption estimate (>= actual)
-  rpc CreateFixture(CreateRequest)    returns (stream CreateProgress);
-  rpc DestroyFixture(DestroyRequest)  returns (DestroyResponse);
-  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+  rpc DescribePlugin(Empty) returns (DescribeResponses);
+  rpc GetResourcePool(CreateRequest)     returns (ResourcePool);      // the pool it operates in
+  rpc GetResourceRequests(CreateRequest) returns (ResourceRequests); // consumption estimate (>= actual)
+  rpc CreateFixture(CreateRequest)       returns (CreateResponse);    // UNARY: returns once creation is initiated
+  rpc GetFixtureInfo(GetFixtureInfoRequest) returns (GetFixtureInfoResponse); // polled; drives readiness
+  rpc DestroyFixture(DestroyRequest)     returns (DestroyResponse);
+  // Optional, per-consumer access material; UNIMPLEMENTED is tolerated.
+  rpc IssueAccessCredentials(IssueAccessCredentialsRequest)   returns (IssueAccessCredentialsResponse);
+  rpc ReleaseAccessCredentials(ReleaseAccessCredentialsRequest) returns (Empty);
 }
 
 message DescribeResponses { repeated DescribeResponse responses = 1; }
@@ -702,96 +750,90 @@ message CreationMetadata {
   string fixture_id = 1;            // stable id; key idempotency on this
   string client_id  = 2;
   string owner      = 3;
-  map<string, string> labels = 4;
+  map<string, string> labels = 4;   // non-identity debug metadata (e.g. the Bazel target)
+  uint32 attempt = 6;               // retry attempt (0-based)
 }
 
 message CreateRequest {
   string impl_id = 1;
   map<string, Value> inputs = 2;    // the fixture's parameters (file contents already inlined)
   CreationMetadata metadata = 3;
+  bytes profile_config = 4;         // opaque operator blob (e.g. the provisioning kubeconfig)
+}
+
+message CreateResponse {
+  bytes instance_data = 1;              // opaque bookkeeping; handed back to GetFixtureInfo/Destroy
+  map<string, Value> outputs = 2;       // any immediately-known outputs
+  repeated ResourcePool consumed = 3;   // optional, validation-only vs the estimate
+  int64 idle_timeout_seconds = 4;       // keep it unused this long before GC
+  int64 max_lifetime_seconds = 5;       // absolute lifetime bound (0 = profile default)
+}
+
+enum InstanceStatus {
+  INSTANCE_STATUS_UNKNOWN = 0; INSTANCE_STARTING = 1; INSTANCE_RUNNING = 2;
+  INSTANCE_SHUTTING_DOWN = 3; INSTANCE_ERROR = 4; INSTANCE_DEFUNCT = 5;
+}
+message GetFixtureInfoRequest { string impl_id = 1; bytes instance_data = 2; }
+message GetFixtureInfoResponse {
+  InstanceStatus status = 1;
+  map<string, Value> outputs = 2;
+  repeated string messages = 3;         // human-readable status/error lines
+  repeated ResourcePool consumed = 4;
 }
 
 message ResourceRequests { repeated ResourcePool consumes = 1; }
 
-enum CreateProgressStatus {
-  CREATE_PROGRESS_UNKNOWN   = 0;
-  CREATE_PROGRESS_ENQUEUED  = 1;
-  CREATE_PROGRESS_CREATING  = 2;
-  CREATE_PROGRESS_RUNNING   = 3;
-  CREATE_PROGRESS_SUCCEEDED = 4;   // terminal success; `result` is set on this message
-  CREATE_PROGRESS_ERROR     = 5;   // terminal failure
-}
-
-enum FixtureElementStatus {
-  FIXTURE_ELEMENT_UNKNOWN  = 0;
-  FIXTURE_ELEMENT_CREATING = 1;
-  FIXTURE_ELEMENT_RUNNING  = 2;
-  FIXTURE_ELEMENT_ERROR    = 3;
-}
-message FixtureElementStatusInfo {  // progress of a sub-component, e.g. one pod
-  string element_name = 1;
-  FixtureElementStatus status = 2;
-  repeated string messages = 3;
-}
-
-message CreateProgress {
-  CreateProgressStatus status = 1;
-  repeated FixtureElementStatusInfo element_infos = 2;
-  optional FixtureResult result = 3;  // set exactly once, on the CREATE_PROGRESS_SUCCEEDED message
-}
-
-message FixtureResult {
-  map<string, Value> outputs = 1;         // all structured data for the runner's hooks
-  google.protobuf.Duration idle_timeout = 2; // how long to keep it unused before GC
-  bytes instance_data = 3;                 // opaque bookkeeping; handed back to Destroy/HealthCheck
-  repeated ResourcePool consumed = 4;      // optional, validation-only vs the estimate
-}
-
 message DestroyRequest  { string impl_id = 1; bytes instance_data = 2; }
 message DestroyResponse {}
-message HealthCheckRequest  { string impl_id = 1; bytes instance_data = 2; }
-message HealthCheckResponse { bool healthy = 1; string message = 2; }
+
+message IssueAccessCredentialsRequest  { string impl_id = 1; bytes instance_data = 2; int64 validity_seconds = 4; }
+message IssueAccessCredentialsResponse { map<string, Value> credentials = 1; bytes issued_handle = 2; }
+message ReleaseAccessCredentialsRequest { string impl_id = 1; bytes instance_data = 2; bytes issued_handle = 3; }
 ```
 
 ## Idempotency & lifecycle
 
 - A plugin process is kept alive as long as fixtures reference it; it must clean up on
   `SIGTERM` (send `SIGTERM`, wait, then `SIGKILL` — a bare kill skips the plugin's cleanup).
-- `CreateFixture` **must be idempotent** on `CreationMetadata.fixture_id` so a retried create
+- `CreateFixture` must be idempotent on `CreationMetadata.fixture_id` so a retried create
   re-attaches rather than duplicating.
-- `CreateFixture` streams progress and ends with exactly one `CREATE_PROGRESS_SUCCEEDED`
-  message carrying the `FixtureResult`, or a `CREATE_PROGRESS_ERROR`.
+- `CreateFixture` is unary: it returns as soon as creation is initiated (handing back the
+  opaque `instance_data`). The coordinator's reconciler then polls `GetFixtureInfo` until it
+  reports `INSTANCE_RUNNING` (or `INSTANCE_ERROR`). `GetFixtureInfo` subsumes the old
+  `CreateProgress` stream and `HealthCheck`.
 
 ## Plugin SDK
 
-A thin library removes the gRPC boilerplate. The author implements an interface per fixture
-kind and registers them; the SDK multiplexes on `impl_id`, aggregates `DescribePlugin`, and
-handles the listen address + signals.
+A thin SDK removes the gRPC boilerplate. The author implements the plugin methods for a
+fixture kind; the SDK multiplexes on `impl_id`, aggregates `DescribePlugin`, and handles the
+listen socket + signals. SDKs exist for Go (`src/sdk/go/systemtest`) and Rust
+(`src/sdk/rust/systemtest-sdk`).
 
 ```go
 type CoordinatorPluginImpl interface {
-    Describe(ctx) (Description, error)                      // impl_id, version, schemas
+    Describe(ctx) (Description, error)                        // impl_id, version, schemas
     GetResourcePool(ctx, CreateRequest) (ResourcePool, error)
     GetResourceRequests(ctx, CreateRequest) (ResourceRequests, error)
-    CreateFixture(ctx, CreateRequest, ProgressReporter) (FixtureResult, error)
+    CreateFixture(ctx, CreateRequest) (CreateResponse, error)                   // unary; returns once initiated
+    GetFixtureInfo(ctx, GetFixtureInfoRequest) (GetFixtureInfoResponse, error)  // polled for readiness
     DestroyFixture(ctx, DestroyRequest) error
-    HealthCheck(ctx, HealthCheckRequest) (HealthCheckResponse, error)
+    // optional; may be left unimplemented (the coordinator tolerates it):
+    IssueAccessCredentials(ctx, …) (…, error)
+    ReleaseAccessCredentials(ctx, …) error
 }
-
-type ProgressReporter interface {
-    Element(name string, status FixtureElementStatus, msg string)
-    // The SDK emits CREATE_PROGRESS_SUCCEEDED with the returned FixtureResult.
-}
-
-func Serve(impls ...CoordinatorPluginImpl)  // reads the socket/listen address from flags/env; serves; handles SIGTERM
 ```
+
+The same SDK also serves the runner-extension role, so one binary can be both a backend
+plugin and a runner extension, selected by argv (`serve-backend --socket <path>` /
+`serve-runner-ext`).
 
 ---
 
 # Structured outputs and schemas
 
-A fixture communicates everything the runner needs — endpoints, log-fetch instructions, a
-kubeconfig, anything — through its `FixtureResult.outputs`, a `map<string, Value>`.
+A fixture communicates everything the runner needs — endpoints, connection topology,
+anything — through its outputs (the `outputs` map on `CreateResponse` / `GetFixtureInfoResponse`),
+a `map<string, Value>`.
 
 ## The `Value` type
 
@@ -807,52 +849,51 @@ message Value {
 ```
 
 Structured outputs are `SchemaBlob`s: JSON tagged with the id of a schema the producing
-plugin advertises. This is the single mechanism by which plugins hand data to hooks, and by
-which hooks self-gate (a hook fires iff an output carries a schema id it understands).
+plugin advertises. This is the single mechanism by which plugins hand data to runner
+extensions, and by which an extension self-gates (it consumes an output iff the output carries
+a schema token it declared in `consumes`).
 
 ## Schema ownership
 
 **Schemas are owned by the plugin that emits them**, and advertised in
 `DescribeResponse.schemas` (as JSON Schema text). The runner may validate a blob against the
-advertised schema. Because a hook must understand a schema to consume it, a plugin's schemas
-and the runner's hooks are coupled at build time: shipping a plugin with custom outputs means
-shipping a runner with matching hooks. There is no central schema registry.
+advertised schema. Because an extension must understand a schema to consume it, a plugin's
+output schemas and the runner extension that consumes them are coupled — but only by the
+versioned token, matched at runtime. Shipping a plugin with custom outputs means shipping a
+runner extension that consumes them, not rebuilding the runner. There is no central schema
+registry.
 
 ## Core schemas
 
-The project ships a small vocabulary that the built-in hooks understand.
+The project ships a small vocabulary that the built-in runner extensions understand. Schema
+tokens are versioned (the `/v1` suffix) and dispatched by exact match, so a breaking
+change ships as `/v2` alongside.
 
-- **`systemtest.ports`** — connectable endpoints. Consumed by `portforward` + env injection.
+- **`systemtest.ports`** — connectable endpoints. Consumed by env injection.
   ```json
   {
     "ports": [
       {
         "name": "main",
         "protocol": "tcp",
-        "tunnel": false,
         "host": "10.0.0.5",
         "port": 6379
-      },
-      {
-        "name": "admin",
-        "protocol": "tcp",
-        "tunnel": true,
-        "namespace": "ns-abc",
-        "target": "svc/redis",
-        "remote_port": 6380
       }
     ]
   }
   ```
-  A `tunnel: false` entry is directly reachable at `host:port`. A `tunnel: true` entry must be
-  reached via `kubectl port-forward` (see _Networking_); it names the cluster target and
-  remote port, and pairs with a `systemtest.kubeconfig` output for cluster access.
-- **`systemtest.kubeconfig`** — `{ "contents": "<kubeconfig>" }`. Cluster access for tunneling
-  and/or for tests that talk to the cluster directly. Carried as contents; hooks materialize a
-  temp file.
-- **`systemtest.k8s_log_fetch`** — `{ "kubeconfig": "<contents, log-read-only>",
-"namespace": "…" }`. Consumed by `k8slogs`.
-- **`systemtest.local_log_fetch`** — `{ "paths": ["/var/log/…"] }`. Consumed by `locallogs`.
+  Each entry is directly reachable at `host:port`.
+- **`systemtest.k8s_tunnel/v1`** — what the `k8s` runner extension consumes to reach in-cluster
+  services. Topology only:
+  ```json
+  {
+    "namespace": "my-ns",
+    "ports": [{ "name": "main", "target": "svc/redis", "remote_port": 6379 }]
+  }
+  ```
+  (`target` is `svc/<name>` or `pod/<name>`.) The credential used to reach the cluster is
+  not in this blob — it is delivered as a scoped, short-lived per-lease credential (see
+  Networking).
 
 ---
 
@@ -861,42 +902,44 @@ The project ships a small vocabulary that the built-in hooks understand.
 In most cases, we expect that a cluster is able to expose fixtures via an Ingress and that
 tests will be able to use those addresses to directly access the fixture.
 
-The only built-in way to reach a fixture that is not directly reachable is `kubectl
-port-forward`, implemented by the `portforward` AroundHook. For each `systemtest.ports`
-entry with `tunnel: true`, the hook:
+When a fixture is not directly reachable, the `k8s` runner extension tunnels to it with an
+in-process (client-go SPDY) port-forward — no `kubectl`, no temp files. For each entry in
+the `systemtest.k8s_tunnel/v1` output it:
 
-1. materializes the `systemtest.kubeconfig` contents to a temp file,
-2. runs `kubectl --kubeconfig <tmp> -n <namespace> port-forward <target> :<remote_port>`,
-3. parses the locally-bound port, and injects `<PREFIX>_<NAME>_HOST=127.0.0.1` /
-   `<PREFIX>_<NAME>_PORT=<local>` into the test's environment,
-4. tears the forwards down in cleanup.
+1. builds a Kubernetes client from the per-lease credential (below),
+2. resolves the entry's `target` (`svc/<name>` → a Ready backing pod, or `pod/<name>`),
+3. opens a port-forward bound to `127.0.0.1:<os-assigned>` and returns it as a resolved
+   endpoint, so the test sees `<PREFIX>_<NAME>_HOST=127.0.0.1` / `<PREFIX>_<NAME>_PORT=<local>`,
+4. tears the forward down on `End` (it lives inside the extension process, so it dies with it).
 
-`tunnel: false` entries are injected directly as `host:port`. This assumes the fixture's
-cluster is reachable from where the test runs (directly or via the kube API server). Reaching
-services across a boundary that only exposes the coordinator is out of scope; an operator who
-needs it writes an alternative AroundHook and ships it in a custom runner.
+The credential the extension uses is not the cluster's admin/provisioning kubeconfig. The
+plugin's `IssueAccessCredentials` mints a scoped, short-lived kubeconfig per lease — a
+namespaced ServiceAccount token good only for port-forward/log-read in the fixture's
+namespace — delivered to the extension via the lease's `credentials`. The provisioning
+kubeconfig (operator-sourced via the coordinator's profile config) never reaches the client.
+
+Directly-reachable endpoints are injected as `host:port` as-is. Reaching services across a
+boundary that only exposes the coordinator is out of scope; an operator who needs it writes
+another runner extension.
 
 ---
 
 # Logs
 
-Logs are fetched **client-side by hooks** using a descriptor the plugin returns in `outputs`
-(the coordinator is not in the log path):
+Logs are collected client-side by runner extensions (the coordinator is not in the log
+path). The `k8s` runner extension, on `End` with `collect` set, fetches a bounded,
+best-effort tail of each forwarded pod's logs (client-go `GetLogs`, time-capped, partial
+results acceptable) into the test's undeclared-outputs directory.
 
-- `k8slogs` (Post): on a `systemtest.k8s_log_fetch` output, materializes the log-read-only
-  kubeconfig and runs `kubectl logs` for the selected pods, in parallel, with a time cap
-  (partial results are acceptable). Output goes to the test's undeclared-outputs directory.
-- `locallogs` (Post): on a `systemtest.local_log_fetch` output, copies the listed files.
-
-A plugin that stores logs elsewhere defines its own log-fetch schema and ships a matching
-PostHook.
+A plugin that stores logs elsewhere ships its own runner extension that consumes a matching
+output schema and collects on `End`.
 
 ---
 
 # Image upload & registries
 
-Locally-built (ephemeral) images are pushed by the `imageupload` PreHook, not by the
-coordinator. For each `image_inputs` key:
+Locally-built (ephemeral) images are pushed by the `imageupload` runner extension (in its
+`Pre`), not by the coordinator. For each `image_inputs` key:
 
 1. read the local OCI image (an OCI layout the Bazel image rule produced),
 2. `HEAD` the target registry by digest; if absent, `PUT` the blobs + manifest,
@@ -914,8 +957,8 @@ A small CLI (`fixturectl`) aids debugging against a coordinator:
 
 - list the caller's fixtures, and their status/outputs,
 - clear (destroy) the caller's fixtures of a given kind,
-- provision a single fixture from a description and print its outputs (endpoints, kubeconfig,
-  …) without running a test.
+- provision a single fixture from a description and print its outputs (endpoints,
+  credentials, …) without running a test.
 
 ---
 
@@ -929,11 +972,12 @@ message FixtureDescription {
     string container_ref = 3;   // remote mode: digest-pinned
   }
   map<string, Value> inputs = 4;      // literals; inlined file contents; digest-pinned image refs
-  repeated string image_inputs = 5;   // input keys the imageupload hook resolves
+  repeated string image_inputs = 5;   // input keys the imageupload runner extension resolves
   repeated string file_inputs  = 6;   // input keys the runner inlines as file contents
   Sharing sharing = 7;
-  google.protobuf.Duration startup_timeout = 8;
+  int64 startup_timeout_seconds = 8;
   string name = 9;                    // human-readable; not part of identity
+  string profile_id = 10;             // tenancy/budget profile ("" = default); in the fingerprint
   // Note: no fingerprint field — identity is computed by the coordinator.
 }
 ```

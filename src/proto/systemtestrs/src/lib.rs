@@ -70,10 +70,10 @@ pub mod systemtest {
             #[prost(btree_map = "string, message", tag = "4")]
             pub inputs:
                 ::prost::alloc::collections::BTreeMap<::prost::alloc::string::String, Value>,
-            /// scaffold: unused
+            /// keys in `inputs` whose value is an OCI-layout path the imageupload extension rewrites to a digest ref
             #[prost(string, repeated, tag = "5")]
             pub image_inputs: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-            /// scaffold: unused
+            /// keys in `inputs` whose value the runner inlines as file contents
             #[prost(string, repeated, tag = "6")]
             pub file_inputs: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
             #[prost(message, optional, tag = "7")]
@@ -194,6 +194,12 @@ pub mod systemtest {
             pub client_id: ::prost::alloc::string::String,
             #[prost(string, tag = "3")]
             pub owner: ::prost::alloc::string::String,
+            /// Non-identity debug metadata (e.g. the Bazel target the fixture is attached
+            /// to). NOT part of the fixture fingerprint and must never affect provisioning.
+            /// Plugins may surface these for debugging but should not derive behavior from
+            /// them. TODO(labels-tooling): build tooling to inspect these on a live
+            /// fixture; the k8s plugin deliberately does not stamp them as namespace
+            /// labels (see namespaceMeta in plugins/k8s/cluster.go).
             #[prost(btree_map = "string, string", tag = "4")]
             pub labels: ::prost::alloc::collections::BTreeMap<
                 ::prost::alloc::string::String,
@@ -313,6 +319,155 @@ pub mod systemtest {
             pub instance_data: ::prost::alloc::vec::Vec<u8>,
             #[prost(bytes = "vec", tag = "3")]
             pub issued_handle: ::prost::alloc::vec::Vec<u8>,
+        }
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct RunnerExtRequest {
+            /// echoed in the matching response (serial calls; sanity check)
+            #[prost(uint64, tag = "1")]
+            pub request_id: u64,
+            #[prost(oneof = "runner_ext_request::Body", tags = "2, 3, 4, 5")]
+            pub body: ::core::option::Option<runner_ext_request::Body>,
+        }
+        /// Nested message and enum types in `RunnerExtRequest`.
+        pub mod runner_ext_request {
+            #[derive(Clone, PartialEq, ::prost::Oneof)]
+            pub enum Body {
+                #[prost(message, tag = "2")]
+                Describe(super::DescribeExtRequest),
+                #[prost(message, tag = "3")]
+                Pre(super::PreExtRequest),
+                #[prost(message, tag = "4")]
+                Begin(super::BeginExtRequest),
+                #[prost(message, tag = "5")]
+                End(super::EndExtRequest),
+            }
+        }
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct RunnerExtResponse {
+            /// mirrors the request
+            #[prost(uint64, tag = "1")]
+            pub request_id: u64,
+            /// set only on failure; body unset when error is set
+            #[prost(message, optional, tag = "2")]
+            pub error: ::core::option::Option<RunnerExtError>,
+            #[prost(oneof = "runner_ext_response::Body", tags = "3, 4, 5, 6")]
+            pub body: ::core::option::Option<runner_ext_response::Body>,
+        }
+        /// Nested message and enum types in `RunnerExtResponse`.
+        pub mod runner_ext_response {
+            #[derive(Clone, PartialEq, ::prost::Oneof)]
+            pub enum Body {
+                #[prost(message, tag = "3")]
+                Describe(super::DescribeExtResponse),
+                #[prost(message, tag = "4")]
+                Pre(super::PreExtResponse),
+                #[prost(message, tag = "5")]
+                Begin(super::BeginExtResponse),
+                #[prost(message, tag = "6")]
+                End(super::EndExtResponse),
+            }
+        }
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct RunnerExtError {
+            #[prost(string, tag = "1")]
+            pub message: ::prost::alloc::string::String,
+            #[prost(bool, tag = "2")]
+            pub retryable: bool,
+        }
+        #[derive(Clone, Copy, PartialEq, ::prost::Message)]
+        pub struct DescribeExtRequest {
+            #[prost(uint32, tag = "1")]
+            pub protocol_version: u32,
+        }
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct DescribeExtResponse {
+            #[prost(string, tag = "1")]
+            pub name: ::prost::alloc::string::String,
+            #[prost(string, tag = "2")]
+            pub version: ::prost::alloc::string::String,
+            /// exact tokens, e.g. "systemtest.k8s_tunnel/v1"
+            #[prost(string, repeated, tag = "3")]
+            pub consumes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+            #[prost(uint32, tag = "4")]
+            pub protocol_version: u32,
+        }
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct PreExtRequest {
+            #[prost(message, optional, tag = "1")]
+            pub fixture: ::core::option::Option<FixtureDescription>,
+        }
+        /// Pre may mutate the description freely; the returned description replaces the
+        /// one the runner leases. The coordinator fingerprints whatever the runner
+        /// ultimately sends, so caching stays sound regardless of what Pre changes.
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct PreExtResponse {
+            #[prost(message, optional, tag = "1")]
+            pub fixture: ::core::option::Option<FixtureDescription>,
+        }
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct FixtureLease {
+            /// env prefix
+            #[prost(string, tag = "1")]
+            pub fixture_name: ::prost::alloc::string::String,
+            #[prost(btree_map = "string, message", tag = "2")]
+            pub outputs:
+                ::prost::alloc::collections::BTreeMap<::prost::alloc::string::String, Value>,
+            #[prost(btree_map = "string, message", tag = "3")]
+            pub credentials:
+                ::prost::alloc::collections::BTreeMap<::prost::alloc::string::String, Value>,
+        }
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct BeginExtRequest {
+            /// 1 for per-fixture, N for per-test
+            #[prost(message, repeated, tag = "1")]
+            pub leases: ::prost::alloc::vec::Vec<FixtureLease>,
+            /// absolute path
+            #[prost(string, tag = "2")]
+            pub undeclared_outputs_dir: ::prost::alloc::string::String,
+        }
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct BeginExtResponse {
+            /// extra test env, verbatim
+            #[prost(btree_map = "string, string", tag = "1")]
+            pub env: ::prost::alloc::collections::BTreeMap<
+                ::prost::alloc::string::String,
+                ::prost::alloc::string::String,
+            >,
+            /// prepended to the test argv
+            #[prost(string, repeated, tag = "2")]
+            pub argv_prefix: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+            #[prost(message, repeated, tag = "3")]
+            pub endpoints: ::prost::alloc::vec::Vec<ResolvedEndpoint>,
+        }
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct ResolvedEndpoint {
+            #[prost(string, tag = "1")]
+            pub fixture_name: ::prost::alloc::string::String,
+            #[prost(string, tag = "2")]
+            pub name: ::prost::alloc::string::String,
+            #[prost(string, tag = "3")]
+            pub host: ::prost::alloc::string::String,
+            #[prost(uint32, tag = "4")]
+            pub port: u32,
+        }
+        #[derive(Clone, Copy, PartialEq, ::prost::Message)]
+        pub struct EndExtRequest {
+            #[prost(message, optional, tag = "1")]
+            pub outcome: ::core::option::Option<TestOutcome>,
+            #[prost(bool, tag = "2")]
+            pub collect: bool,
+        }
+        #[derive(Clone, Copy, PartialEq, ::prost::Message)]
+        pub struct EndExtResponse {}
+        #[derive(Clone, Copy, PartialEq, ::prost::Message)]
+        pub struct TestOutcome {
+            #[prost(int32, tag = "1")]
+            pub exit_code: i32,
+            #[prost(int64, tag = "2")]
+            pub duration_ms: i64,
+            /// a *different* extension crashed mid-bracket
+            #[prost(bool, tag = "3")]
+            pub extension_died: bool,
         }
         #[derive(
             Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration,

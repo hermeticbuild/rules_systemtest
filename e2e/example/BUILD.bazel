@@ -1,5 +1,6 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
-load("@rules_systemtest//systemtest:defs.bzl", "dummy_fixture", "systemtest")
+load("@rules_systemtest//systemtest:defs.bzl", "dummy_fixture", "imageupload_extension", "systemtest", "systemtest_runner_extension")
+load(":fixtures.bzl", "dummy_with_image", "dummy_with_marker")
 
 # A fake Redis fixture. Nothing is provisioned; the stub plugin echoes these
 # ports back as a systemtest.ports output and the runner injects them. The
@@ -28,4 +29,77 @@ systemtest(
     name = "redis_test",
     fixtures = [":redis"],
     test = ":redis_smoke_test",
+)
+
+# Phase 3 gate: a standalone runner extension, always-on (empty consumes), that
+# injects MARKER=phase3 into the test's env when it begins.
+systemtest_runner_extension(
+    name = "marker_ext_decl",
+    binary = "//marker_ext",
+    visibility = ["//visibility:public"],
+)
+
+dummy_with_marker(
+    name = "redis_marked",
+    config = "redis_extra.json",
+    plugin = "@rules_systemtest_src//plugins/dummy",
+    ports = {"main": "6379"},
+    replicas = 1,
+)
+
+sh_test(
+    name = "marker_smoke_test",
+    srcs = ["marker_smoke_test.sh"],
+    tags = ["manual"],
+)
+
+systemtest(
+    name = "marker_test",
+    fixtures = [":redis_marked"],
+    test = ":marker_smoke_test",
+)
+
+# Module-extension gate: the root module's systemtest.registry tag is rendered
+# into @systemtest_config//:registry.json.
+sh_test(
+    name = "registry_config_test",
+    srcs = ["registry_config_test.sh"],
+    data = ["@systemtest_config//:registry.json"],
+    env = {"REGISTRY_JSON": "$(rlocationpath @systemtest_config//:registry.json)"},
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)
+
+# The imageupload extension, wired to @systemtest_config.
+imageupload_extension(
+    name = "imageupload",
+    binary = "@rules_systemtest_src//extensions/imageupload/cmd:imageupload",
+    visibility = ["//visibility:public"],
+)
+
+# Regression guard: the fixture rule must serialize `imageInputs` into
+# <name>.fixture.json (it once computed the list but dropped it, making the
+# imageupload extension a silent no-op). Build-level only; nothing is run.
+dummy_with_image(
+    name = "redis_with_image",
+    config = "redis_extra.json",
+    img = "testdata/fake_oci_layout",
+    plugin = "@rules_systemtest_src//plugins/dummy",
+    ports = {"main": "6379"},
+    replicas = 1,
+)
+
+sh_test(
+    name = "image_inputs_test",
+    srcs = ["image_inputs_test.sh"],
+    args = ["$(location :redis_with_image)"],
+    data = [":redis_with_image"],
+)
+
+# The k8s port-forward extension (consumes systemtest.k8s_tunnel/v1), declared
+# standalone. k8s_fixture (see //k8s) attaches the same extension on its own.
+systemtest_runner_extension(
+    name = "k8s_ext_decl",
+    binary = "@rules_systemtest_src//extensions/k8s/cmd:k8s",
+    consumes = ["systemtest.k8s_tunnel/v1"],
+    visibility = ["//visibility:public"],
 )

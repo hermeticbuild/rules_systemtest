@@ -1,0 +1,11 @@
+load("@rules_go//go:def.bzl", "go_binary")
+
+go_binary(
+    name = "marker_ext",
+    srcs = ["main.go"],
+    visibility = ["//:__pkg__"],
+    deps = [
+        "@rules_systemtest_src//proto:systemtest_go_proto",
+        "@rules_systemtest_src//sdk/go/systemtest/ext",
+    ],
+)

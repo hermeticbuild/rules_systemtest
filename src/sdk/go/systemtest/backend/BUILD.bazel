@@ -1,0 +1,24 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "backend",
+    srcs = ["backend.go"],
+    importpath = "github.com/hermeticbuild/rules_systemtest/src/sdk/go/systemtest/backend",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//proto:systemtest_go_proto",
+        "//sdk/go/systemtest/ext",
+        "@org_golang_google_grpc//:grpc",
+    ],
+)
+
+go_test(
+    name = "backend_test",
+    srcs = ["backend_test.go"],
+    embed = [":backend"],
+    deps = [
+        "//proto:systemtest_go_proto",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//credentials/insecure",
+    ],
+)
