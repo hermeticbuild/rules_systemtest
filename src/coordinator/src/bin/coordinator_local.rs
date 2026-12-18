@@ -18,7 +18,8 @@ use tonic::transport::Server;
 
 use coordinator::allocator::FixtureAllocator;
 use coordinator::credentials::CredentialStore;
-use coordinator::model::settings::Settings;
+use coordinator::local_config;
+use coordinator::model::settings::{ProfileId, Settings};
 use coordinator::plugin::FixtureFactory;
 use coordinator::plugin::grpc::GrpcPluginFactory;
 use coordinator::service::Service;
@@ -59,8 +60,35 @@ fn lock_instance(dir: &Path) -> Result<Option<File>> {
     }
 }
 
+/// Fills the default profile's plugin config from the local config file (see
+/// `local_config`). Never fails startup: tests that don't use Kubernetes must
+/// be unaffected, so problems are only logged.
+fn apply_k8s_profile_config(settings: &mut Settings) {
+    match local_config::k8s_profile_config() {
+        Ok(Some(cfg)) => {
+            if let Some(p) = settings.profiles.get_mut(&ProfileId::default_id()) {
+                p.config = cfg;
+            }
+        }
+        // eprintln!, not tracing: coordinator_local installs no subscriber, and
+        // these setup instructions must actually reach the user.
+        Ok(None) => eprintln!(
+            "systemtest: no kubeconfig found for Kubernetes fixtures; create a `{ctx}` context in \
+             your kubeconfig (default ~/.kube/config or $KUBECONFIG), or write \
+             $XDG_CONFIG_HOME/{sub} (default ~/.config/{sub}), or set ${env}, with `[kubernetes]` \
+             `kubeconfig = \"<path>\"` and `context = \"<name>\"`",
+            ctx = local_config::DEFAULT_CONTEXT,
+            sub = local_config::CONFIG_SUBPATH,
+            env = local_config::CONFIG_ENV,
+        ),
+        Err(e) => eprintln!("systemtest: ignoring Kubernetes config: {e:#}"),
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
+    // `--workspace` keys the socket dir / client-id on the runner side; the
+    // coordinator itself does not use it (config is global, see local_config).
     let Args {
         workspace: _,
         socket,
@@ -90,7 +118,8 @@ async fn main() -> Result<()> {
         PLUGIN_STARTUP_TIMEOUT,
     ));
     let credentials = Arc::new(CredentialStore::new());
-    let settings = Settings::default_local();
+    let mut settings = Settings::default_local();
+    apply_k8s_profile_config(&mut settings);
 
     // Reconcile leases in the background.
     let allocator = FixtureAllocator::new(

@@ -1,0 +1,20 @@
+[package]
+name = "systemtest-sdk"
+edition.workspace = true
+publish.workspace = true
+version.workspace = true
+
+[lib]
+name = "systemtest_sdk"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow.workspace = true
+prost.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tonic.workspace = true
+
+# The generated proto crate. Bazel uses //proto:systemtest_rust_proto instead;
+# this path dep is what makes `cargo build` and rust-analyzer work.
+systemtest-proto = { path = "../../../proto/systemtestrs" }

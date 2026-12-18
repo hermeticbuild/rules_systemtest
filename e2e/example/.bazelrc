@@ -3,4 +3,8 @@
 # paths (rules_go, rules_rust_prost) and pays for protobuf otherwise.
 common --@protobuf//bazel/toolchains:prefer_prebuilt_protoc
 
+# Work around an Xcode 27.2 linker bug that breaks proc-macro (e.g.
+# thiserror_impl) builds: keep symbols so the dylib loads.
+common --@rules_rust//rust/settings:extra_exec_rustc_flag=-Cstrip=none
+
 test --test_output=all

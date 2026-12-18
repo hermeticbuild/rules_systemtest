@@ -521,6 +521,31 @@
         }
       }
     },
+    "@@rules_systemtest+//systemtest:extensions.bzl%systemtest": {
+      "general": {
+        "bzlTransitiveDigest": "dUMbOnHzFNySgux6ywcDSDCAMkJTGfsRZLobSwVUZ1E=",
+        "usagesDigest": "jVIoZM2mdNm2rCbSRt+Hsuy7NhQWTDnrLEhWGVJ8Z2Y=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "systemtest_config": {
+            "repoRuleId": "@@rules_systemtest+//systemtest:extensions.bzl%systemtest_config_repo",
+            "attributes": {
+              "url": "registry.example.test:5000",
+              "repository_prefix": "ci/e2e",
+              "insecure": true
+            }
+          }
+        },
+        "moduleExtensionMetadata": {
+          "explicitRootModuleDirectDeps": [
+            "systemtest_config"
+          ],
+          "explicitRootModuleDirectDevDeps": [],
+          "useAllRepos": "NO",
+          "reproducible": false
+        }
+      }
+    },
     "@@tar.bzl+//tar:extensions.bzl%toolchains": {
       "general": {
         "bzlTransitiveDigest": "/2afh6fPjq/rcyE/jztQDK3ierehmFFngfvmqyRv72M=",

@@ -10,6 +10,16 @@ import (
 type FixtureConfig struct {
 	Name            string `json:"name"`
 	DescriptionPath string `json:"description_path"`
+	// Extensions are the per-fixture runner extensions, in declaration order.
+	Extensions []ExtensionConfig `json:"extensions"`
+}
+
+// ExtensionConfig declares one runner extension process.
+type ExtensionConfig struct {
+	Name       string   `json:"name"`
+	BinaryPath string   `json:"binary_path"` // rlocation path
+	Args       []string `json:"args"`        // e.g. ["serve-runner-ext"]
+	Consumes   []string `json:"consumes"`    // exact schema tokens
 }
 
 // TestConfig is run_config.json's "test" object: the inner test binary and
@@ -30,6 +40,8 @@ type RunConfig struct {
 	StartupTimeoutSeconds int64           `json:"startup_timeout_seconds"`
 	Fixtures              []FixtureConfig `json:"fixtures"`
 	Test                  TestConfig      `json:"test"`
+	// Extensions are the per-test runner extensions (handed all leases).
+	Extensions []ExtensionConfig `json:"extensions"`
 }
 
 // loadRunConfig loads the run_config.json passed in as an arg.

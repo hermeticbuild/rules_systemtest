@@ -63,3 +63,8 @@ bazel_dep(name = "buildifier_prebuilt", version = "8.2.1", dev_dependency = True
 # and every consumer must depend on rules_systemtest_src;
 # //systemtest/private:systemtest.bzl fails with instructions rather than
 # Bazel's bare "no matching toolchains" error.
+
+# Registry config for the imageupload extension. The tag is set by the root
+# module (or a company-wide module); @systemtest_config is generated from it.
+systemtest = use_extension("//systemtest:extensions.bzl", "systemtest")
+use_repo(systemtest, "systemtest_config")

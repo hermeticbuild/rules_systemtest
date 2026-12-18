@@ -3,12 +3,11 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "runner",
     srcs = [
-        "args.go",
         "clientid.go",
         "config.go",
         "coordinator.go",
-        "env.go",
         "exec.go",
+        "extensions.go",
         "fixture.go",
         "hooks.go",
         "junit.go",
@@ -19,6 +18,9 @@ go_library(
     importpath = "github.com/hermeticbuild/rules_systemtest/src/runner/pkg/runner",
     visibility = ["//visibility:public"],
     deps = [
+        ":envinject",
+        ":extproc",
+        ":hook",
         "//proto:systemtest_go_proto",
         "@com_github_google_uuid//:uuid",
         "@com_github_spf13_cobra//:cobra",
@@ -32,12 +34,56 @@ go_library(
 go_test(
     name = "runner_test",
     srcs = [
+        "extensions_test.go",
         "lease_test.go",
         "run_test.go",
     ],
     embed = [":runner"],
     deps = [
+        ":extproc",
+        ":hook",
         "//proto:systemtest_go_proto",
+        "//sdk/go/systemtest/wire",
         "@org_golang_google_grpc//:grpc",
+    ],
+)
+
+go_library(
+    name = "hook",
+    srcs = ["internal/hook/hook.go"],
+    importpath = "github.com/hermeticbuild/rules_systemtest/src/runner/pkg/runner/internal/hook",
+    visibility = ["//runner:__subpackages__"],
+    deps = [
+        ":envinject",
+        "//proto:systemtest_go_proto",
+    ],
+)
+
+go_library(
+    name = "envinject",
+    srcs = ["internal/envinject/envinject.go"],
+    importpath = "github.com/hermeticbuild/rules_systemtest/src/runner/pkg/runner/internal/envinject",
+    visibility = ["//runner:__subpackages__"],
+)
+
+go_library(
+    name = "extproc",
+    srcs = ["internal/extproc/extproc.go"],
+    importpath = "github.com/hermeticbuild/rules_systemtest/src/runner/pkg/runner/internal/extproc",
+    visibility = ["//runner:__subpackages__"],
+    deps = [
+        ":hook",
+        "//proto:systemtest_go_proto",
+        "//sdk/go/systemtest/wire",
+    ],
+)
+
+go_test(
+    name = "extproc_test",
+    srcs = ["internal/extproc/extproc_test.go"],
+    embed = [":extproc"],
+    deps = [
+        "//proto:systemtest_go_proto",
+        "//sdk/go/systemtest/wire",
     ],
 )

@@ -1,0 +1,55 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("@rules_systemtest//systemtest:defs.bzl", "systemtest")
+load("@rules_systemtest_src//plugins/k8s:defs.bzl", "k8s_fixture")
+
+# Build-level only: guards the k8s_fixture wiring (macro, plugin impl_id,
+# attached runner extension). It is not used by a running test; that needs a
+# live cluster and a provisioning kubeconfig supplied to the coordinator via the
+# profile config (not a fixture input).
+k8s_fixture(
+    name = "redis",
+    endpoints = [{
+        "name": "main",
+        "remote_port": 6379,
+        "target": "svc/redis",
+    }],
+    manifest = "manifest.yaml",
+)
+
+# Live: nginx Deployment + ClusterIP Service on a real cluster, reached through
+# the runner's in-process port-forward. Passes the validation gate (readiness
+# probe, ClusterIP).
+k8s_fixture(
+    name = "web",
+    endpoints = [{
+        "name": "http",
+        "remote_port": 80,
+        "target": "svc/nginx",
+    }],
+    manifest = "nginx.yaml",
+)
+
+# The inner test: connects to the forwarded service. `manual` because it only
+# passes when run through :nginx_e2e_test (the endpoint env is injected by the
+# runner).
+sh_test(
+    name = "nginx_smoke_test",
+    srcs = ["nginx_smoke_test.sh"],
+    tags = ["manual"],
+)
+
+# Coordinator-mediated e2e: runner -> coordinator -> k8s plugin -> port-forward
+# -> nginx_smoke_test. Needs a reachable cluster and $SYSTEMTEST_CONFIG pointing
+# at a config with [kubernetes] kubeconfig/context. manual: never in
+# `bazel test //...`; local: needs host network and $HOME/$SYSTEMTEST_CONFIG;
+# external: never cached.
+systemtest(
+    name = "nginx_e2e_test",
+    fixtures = [":web"],
+    tags = [
+        "external",
+        "local",
+        "manual",
+    ],
+    test = ":nginx_smoke_test",
+)

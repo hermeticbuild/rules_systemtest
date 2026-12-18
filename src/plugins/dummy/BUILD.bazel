@@ -10,10 +10,12 @@ rust_binary(
     visibility = ["//visibility:public"],
     deps = all_crate_deps(normal = True) + [
         "//proto:systemtest_rust_proto",
+        "//sdk/rust/systemtest-sdk:systemtest_sdk",
     ],
 )
 
-# The plugin serving the `dummy` fixture type.
+# The combined binary (`serve-backend` / `serve-runner-ext`) is the plugin
+# serving the `dummy` fixture type; it can also be a runner extension.
 systemtest_plugin(
     name = "dummy",
     binary = ":plugin",

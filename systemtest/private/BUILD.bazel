@@ -58,3 +58,14 @@ bzl_library(
     name = "runner",
     srcs = ["runner.bzl"],
 )
+
+bzl_library(
+    name = "extension",
+    srcs = ["extension.bzl"],
+)
+
+bzl_library(
+    name = "imageupload",
+    srcs = ["imageupload.bzl"],
+    deps = [":extension"],
+)

@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/hermeticbuild/rules_systemtest/src/proto/systemtestpb"
+	"github.com/hermeticbuild/rules_systemtest/src/runner/pkg/runner/internal/extproc"
+	"github.com/hermeticbuild/rules_systemtest/src/runner/pkg/runner/internal/hook"
 )
 
 // Run is the systemtest-runner entrypoint: parse args, resolve config, take
@@ -107,14 +110,33 @@ func (r *Runner) execute(ctx context.Context, args *RunArgs) (int, error) {
 	defer conn.Close()
 	client := systemtestpb.NewCoordinatorServiceClient(conn)
 
-	hctx := HookCtx{Context: ctx, Args: *args, Log: stderrLogger{}}
+	hctx := hook.HookCtx{Context: ctx, Args: *args, Log: stderrLogger{}}
+
+	// Runner extensions: spawn + Describe everything up front (Pre must
+	// precede TakeLease, and output tokens are unknown until after). One
+	// deferred shutdown, in reverse spawn order, covers every exit path.
+	exts := &extensionSet{}
+	defer exts.shutdown()
+	if err := spawnExtensions(ctx, exts, cfg, hctx.Log); err != nil {
+		return 0, err
+	}
+	undeclaredDir := os.Getenv("TEST_UNDECLARED_OUTPUTS_DIR")
 
 	// PreHooks: before any lease; may mutate the fixture description.
-	for _, fx := range fixtures {
+	for i, fx := range fixtures {
 		for _, h := range r.pre {
 			if err := h.BeforeLease(hctx, fx.Description); err != nil {
 				return 0, fmt.Errorf("fixture %q: pre-hook %s: %w", fx.Name, h.Name(), err)
 			}
+		}
+		// Extension Pre: each returns a full replacement description that
+		// the next one (and the lease) sees.
+		for _, ext := range exts.byFixture[i] {
+			newDesc, err := ext.Pre(ctx, fx.Description)
+			if err != nil {
+				return 0, fmt.Errorf("fixture %q: extension %q Pre: %w", fx.Name, ext.Name, err)
+			}
+			fx.Description = newDesc
 		}
 	}
 
@@ -127,7 +149,7 @@ func (r *Runner) execute(ctx context.Context, args *RunArgs) (int, error) {
 		}
 	}()
 
-	hookLeases := make([]*Lease, 0, len(fixtures))
+	hookLeases := make([]*hook.Lease, 0, len(fixtures))
 	for _, fx := range fixtures {
 		fxTimeout := effectiveStartupTimeout(startupTimeout, fx.Description)
 		al, err := acquireLease(ctx, client, fx, clientID, cfg.LeaseTTLSeconds, fxTimeout)
@@ -135,13 +157,15 @@ func (r *Runner) execute(ctx context.Context, args *RunArgs) (int, error) {
 			return 0, err
 		}
 		leases = append(leases, al)
-		hookLeases = append(hookLeases, &Lease{
+		hookLeases = append(hookLeases, &hook.Lease{
 			LeaseID:     al.ID,
 			FixtureName: fx.Name,
 			Outputs:     al.Outputs,
 			Credentials: al.Credentials,
 		})
 	}
+
+	warnUnconsumedTokens(hctx.Log, exts, hookLeases)
 
 	// AroundHooks: each (lease × hook) returns a Wrapping that decorates the
 	// test command. Cleanups run in reverse (registered after the release
@@ -155,6 +179,7 @@ func (r *Runner) execute(ctx context.Context, args *RunArgs) (int, error) {
 			}
 		}
 	}()
+	envBefore := len(cmd.Env)
 	for _, lease := range hookLeases {
 		for _, h := range r.around {
 			w, err := h.Setup(hctx, lease)
@@ -170,13 +195,38 @@ func (r *Runner) execute(ctx context.Context, args *RunArgs) (int, error) {
 		}
 	}
 
+	// Extension Begin, after the built-in. Each successful Begin registers
+	// its End immediately (so a later failure still tears it down). The
+	// outcome is filled in once the test has run; until then it reads as
+	// "test never ran".
+	builtinEnv := slices.Clone(cmd.Env[envBefore:])
+	outcome := &systemtestpb.TestOutcome{ExitCode: -1}
+	bres, err := beginExtensions(ctx, exts, hookLeases, undeclaredDir, func(ext *extproc.Extension) {
+		cleanups = append(cleanups, func() error { return endExtension(ext, outcome) })
+	})
+	if err != nil {
+		return 0, err
+	}
+	cmd, err = applyBegin(cmd, bres, builtinEnv)
+	if err != nil {
+		return 0, err
+	}
+
 	start := time.Now()
-	exitCode, runErr := runCmd(cmd)
+	var exitCode int
+	var runErr error
+	if len(bres.begun) == 0 {
+		exitCode, runErr = runCmd(cmd)
+	} else {
+		exitCode, outcome.ExtensionDied, runErr = runCmdSupervised(cmd, bres.begun)
+	}
 	duration := time.Since(start)
 	if runErr != nil {
 		return 0, runErr
 	}
-	result := TestResult{ExitCode: exitCode, Duration: duration}
+	outcome.ExitCode = int32(exitCode)
+	outcome.DurationMs = duration.Milliseconds()
+	result := hook.TestResult{ExitCode: exitCode, Duration: duration}
 
 	// PostHooks: after the test, before leases are released.
 	for _, lease := range hookLeases {

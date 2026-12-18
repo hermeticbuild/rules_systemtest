@@ -1,0 +1,23 @@
+load("@crates//:defs.bzl", "all_crate_deps", "crate_edition")
+load("@rules_rust//rust:defs.bzl", "rust_library", "rust_test")
+
+# Third-party deps and the edition come from Cargo.toml; see //:Cargo.toml.
+rust_library(
+    name = "systemtest_sdk",
+    srcs = ["src/lib.rs"],
+    edition = crate_edition(),
+    proc_macro_deps = all_crate_deps(proc_macro = True),
+    visibility = ["//visibility:public"],
+    deps = all_crate_deps(normal = True) + [
+        "//proto:systemtest_rust_proto",
+    ],
+)
+
+rust_test(
+    name = "systemtest_sdk_test",
+    crate = ":systemtest_sdk",
+    edition = crate_edition(),
+)
+
+# Referenced by crate.from_cargo(manifests = ...) in //:MODULE.bazel.
+exports_files(["Cargo.toml"])

@@ -2,7 +2,10 @@ load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 
 package(default_visibility = ["//visibility:public"])
 
-exports_files(["defs.bzl"])
+exports_files([
+    "defs.bzl",
+    "extensions.bzl",
+])
 
 bzl_library(
     name = "defs",
@@ -11,10 +14,17 @@ bzl_library(
         "//systemtest/private:builtin_fixtures",
         "//systemtest/private:coordinator",
         "//systemtest/private:env",
+        "//systemtest/private:extension",
         "//systemtest/private:fixture",
+        "//systemtest/private:imageupload",
         "//systemtest/private:macros",
         "//systemtest/private:plugin",
         "//systemtest/private:runner",
         "//systemtest/private:systemtest",
     ],
+)
+
+bzl_library(
+    name = "extensions",
+    srcs = ["extensions.bzl"],
 )

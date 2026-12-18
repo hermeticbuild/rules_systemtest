@@ -1,0 +1,94 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+load("@rules_systemtest//systemtest:defs.bzl", "systemtest_plugin")
+
+go_library(
+    name = "k8s_lib",
+    srcs = [
+        "cluster.go",
+        "k8s.go",
+        "validate.go",
+    ],
+    importpath = "github.com/hermeticbuild/rules_systemtest/src/plugins/k8s",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//extensions/k8s",
+        "//proto:systemtest_go_proto",
+        "@io_k8s_api//apps/v1:apps",
+        "@io_k8s_api//authentication/v1:authentication",
+        "@io_k8s_api//core/v1:core",
+        "@io_k8s_api//rbac/v1:rbac",
+        "@io_k8s_apimachinery//pkg/api/errors",
+        "@io_k8s_apimachinery//pkg/api/meta",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1:meta",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1/unstructured",
+        "@io_k8s_apimachinery//pkg/runtime",
+        "@io_k8s_apimachinery//pkg/runtime/schema",
+        "@io_k8s_apimachinery//pkg/types",
+        "@io_k8s_apimachinery//pkg/util/yaml",
+        "@io_k8s_client_go//discovery",
+        "@io_k8s_client_go//discovery/cached/memory",
+        "@io_k8s_client_go//dynamic",
+        "@io_k8s_client_go//kubernetes",
+        "@io_k8s_client_go//rest",
+        "@io_k8s_client_go//restmapper",
+        "@io_k8s_client_go//tools/clientcmd",
+        "@io_k8s_client_go//tools/clientcmd/api",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//status",
+    ],
+)
+
+go_test(
+    name = "k8s_test",
+    srcs = ["k8s_test.go"],
+    embed = [":k8s_lib"],
+    deps = [
+        "//extensions/k8s",
+        "//proto:systemtest_go_proto",
+        "@io_k8s_api//apps/v1:apps",
+        "@io_k8s_api//authentication/v1:authentication",
+        "@io_k8s_api//core/v1:core",
+        "@io_k8s_api//rbac/v1:rbac",
+        "@io_k8s_apimachinery//pkg/api/errors",
+        "@io_k8s_apimachinery//pkg/api/meta",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1:meta",
+        "@io_k8s_apimachinery//pkg/apis/meta/v1/unstructured",
+        "@io_k8s_apimachinery//pkg/runtime",
+        "@io_k8s_apimachinery//pkg/runtime/schema",
+        "@io_k8s_apimachinery//pkg/types",
+        "@io_k8s_client_go//dynamic/fake",
+        "@io_k8s_client_go//kubernetes/fake",
+        "@io_k8s_client_go//rest",
+        "@io_k8s_client_go//testing",
+        "@io_k8s_client_go//tools/clientcmd",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//status",
+    ],
+)
+
+# Live cluster test; see integration_test.go. Tagged `manual` (excluded from
+# //...) and `local` (runs unsandboxed, so it has host network and can read the
+# kubeconfig named by SYSTEMTEST_K8S_KUBECONFIG). Skips when that env is unset.
+go_test(
+    name = "k8s_integration_test",
+    srcs = ["integration_test.go"],
+    embed = [":k8s_lib"],
+    tags = [
+        "external",
+        "local",
+        "manual",
+    ],
+    deps = [
+        "//extensions/k8s",
+        "//proto:systemtest_go_proto",
+    ],
+)
+
+# The backend plugin for the `k8s` fixture type. Backend-only: the runner
+# extension is the separate //extensions/k8s/cmd binary.
+systemtest_plugin(
+    name = "k8s",
+    binary = "//plugins/k8s/cmd:k8s",
+    impl_ids = ["@rules_systemtest//fixtures:k8s"],
+    visibility = ["//visibility:public"],
+)

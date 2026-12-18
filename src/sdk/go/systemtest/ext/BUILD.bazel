@@ -1,0 +1,22 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "ext",
+    srcs = ["ext.go"],
+    importpath = "github.com/hermeticbuild/rules_systemtest/src/sdk/go/systemtest/ext",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//proto:systemtest_go_proto",
+        "//sdk/go/systemtest/wire",
+    ],
+)
+
+go_test(
+    name = "ext_test",
+    srcs = ["ext_test.go"],
+    embed = [":ext"],
+    deps = [
+        "//proto:systemtest_go_proto",
+        "//sdk/go/systemtest/wire",
+    ],
+)

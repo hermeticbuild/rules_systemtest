@@ -4,6 +4,7 @@ A fixture type is defined once by calling this factory at the top level of a
 .bzl file; it returns a Bazel `rule` that is then instantiated in BUILD files.
 """
 
+load(":extension.bzl", "SystemtestRunnerExtensionInfo")
 load(":plugin.bzl", "SystemtestPluginInfo")
 
 SystemtestFixtureInfo = provider(
@@ -11,7 +12,8 @@ SystemtestFixtureInfo = provider(
     fields = {
         "description_file": "File: <name>.fixture.json (protojson FixtureDescription)",
         "fixture_name": "str: target name; the env-var prefix for injected outputs",
-        "runfiles": "runfiles: plugin binary + any file/image inputs",
+        "extensions": "list[SystemtestRunnerExtensionInfo]: runner extensions attached to this fixture",
+        "runfiles": "runfiles: plugin binary + extension binaries + any file/image inputs",
     },
 )
 
@@ -70,11 +72,19 @@ def _make_fixture_impl(ctx):
     inputs = {}
     file_inputs = []
     input_files = []
+    image_inputs = []
     for name, kind in inputs_spec.items():
         if kind == "image":
-            # TODO(ephemeral registry): image inputs are uploaded, not inlined.
-            continue
-        if kind == "file":
+            # Image inputs are an OCI layout on disk; the runfiles path is
+            # passed through and an extension (imageupload) rewrites it to a
+            # registry ref in Pre.
+            f = getattr(ctx.file, name)
+            if f == None:
+                continue  # optional image input, left unset
+            inputs[name] = {"str": _rlocation(ctx, f)}
+            image_inputs.append(name)
+            input_files.append(f)
+        elif kind == "file":
             f = getattr(ctx.file, name)
             if f == None:
                 continue  # optional file input, left unset
@@ -91,11 +101,25 @@ def _make_fixture_impl(ctx):
         else:
             inputs[name] = _value_json(kind, getattr(ctx.attr, name))
 
+    # Image inputs reach the coordinator as a raw OCI-layout runfiles path and
+    # must be rewritten to a digest-pinned registry ref before leasing, or the
+    # fixture description is non-hermetic and unprovisionable. That rewrite is
+    # the imageupload extension's job, so a fixture with image inputs must have
+    # at least one runner extension attached. (Coarse check: we can't tell at
+    # analysis time that it's imageupload specifically, since extensions declare
+    # what they consume only at runtime Describe.)
+    if image_inputs and not ctx.attr._extensions:
+        fail(("fixture %s has image inputs %s but no runner extension attached; " +
+              "attach imageupload_extension (or another extension that rewrites " +
+              "image inputs) via the fixture type's `extensions`") %
+             (ctx.label.name, image_inputs))
+
     description = {
         "implId": impl_id,
         "binaryPath": _rlocation(ctx, plugin.binary) if plugin.binary else "",
         "inputs": inputs,
         "fileInputs": file_inputs,
+        "imageInputs": image_inputs,
         "sharing": _sharing_json(ctx.attr.sharing),
         "name": ctx.label.name,
         "startupTimeoutSeconds": str(ctx.attr.startup_timeout_s),
@@ -105,23 +129,29 @@ def _make_fixture_impl(ctx):
     out = ctx.actions.declare_file(ctx.label.name + ".fixture.json")
     ctx.actions.write(out, json.encode_indent(description, indent = "  "))
 
+    extensions = [e[SystemtestRunnerExtensionInfo] for e in ctx.attr._extensions]
     runfiles = ctx.runfiles(files = [out] + input_files).merge(plugin.runfiles)
+    runfiles = runfiles.merge_all([e.runfiles for e in extensions])
     return [
         DefaultInfo(files = depset([out]), runfiles = runfiles),
         SystemtestFixtureInfo(
             description_file = out,
             fixture_name = ctx.label.name,
+            extensions = extensions,
             runfiles = runfiles,
         ),
     ]
 
-def systemtest_fixture_rule(impl_id, inputs = {}):
+def systemtest_fixture_rule(impl_id, inputs = {}, extensions = []):
     """Define a fixture type. Call at .bzl top level; bind the result to a global.
 
     Args:
       impl_id: the fixture-kind id; the plugin must list it in impl_ids.
       inputs: dict of input name -> kind (string/int/bool/string_list/
               string_dict/file/image).
+      extensions: labels of systemtest_runner_extension targets attached to
+              every instance of this fixture type (so BUILD users don't repeat
+              them). Not part of fixture identity.
     Returns:
       A Bazel rule.
     """
@@ -142,6 +172,10 @@ def systemtest_fixture_rule(impl_id, inputs = {}):
         # Private attrs carry the factory's parameters into analysis.
         "_impl_id": attr.string(default = impl_id),
         "_inputs_spec": attr.string(default = json.encode(inputs)),
+        "_extensions": attr.label_list(
+            default = extensions,
+            providers = [SystemtestRunnerExtensionInfo],
+        ),
     }
 
     for name, kind in inputs.items():
