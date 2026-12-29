@@ -120,7 +120,10 @@ def _systemtest_impl(ctx):
 
     return [
         DefaultInfo(executable = launcher, runfiles = all_runfiles),
-        RunEnvironmentInfo(inherited_environment = ["XML_OUTPUT_FILE", "TEST_UNDECLARED_OUTPUTS_DIR"]),
+        RunEnvironmentInfo(
+            environment = ctx.attr.env,
+            inherited_environment = ["XML_OUTPUT_FILE", "TEST_UNDECLARED_OUTPUTS_DIR"] + ctx.attr.env_inherit,
+        ),
     ]
 
 _systemtest_test = rule(
@@ -143,6 +146,12 @@ _systemtest_test = rule(
         ),
         "test_args": attr.string_list(doc = "Extra args passed to the inner test."),
         "test_env": attr.string_dict(doc = "Extra env for the inner test."),
+        "env": attr.string_dict(
+            doc = "Extra env for the whole test action: the runner, coordinator, fixtures and inner test.",
+        ),
+        "env_inherit": attr.string_list(
+            doc = "Names of env variables the test action inherits from the host.",
+        ),
         "_coordinator_mode": attr.label(default = Label("//:coordinator_mode")),
         "_launcher_tpl": attr.label(
             default = Label("//systemtest/private:launcher.sh.tpl"),
@@ -168,7 +177,7 @@ def systemtest(name, **kwargs):
 
     Args:
       name: target name.
-      **kwargs: forwarded to the rule (test, fixtures, test_args, test_env, and
-                common attrs like visibility/tags/size).
+      **kwargs: forwarded to the rule (test, fixtures, test_args, test_env, env,
+                env_inherit, and common attrs like visibility/tags/size).
     """
     _systemtest_test(name = name, **kwargs)
