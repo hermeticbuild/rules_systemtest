@@ -1,6 +1,7 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("@rules_systemtest//systemtest:defs.bzl", "dummy_fixture", "imageupload_extension", "systemtest", "systemtest_runner_extension")
 load(":fixtures.bzl", "dummy_with_image", "dummy_with_marker")
+load(":inherited_env.bzl", "inherited_env")
 
 # A fake Redis fixture. Nothing is provisioned; the stub plugin echoes these
 # ports back as a systemtest.ports output and the runner injects them. The
@@ -29,6 +30,41 @@ systemtest(
     name = "redis_test",
     fixtures = [":redis"],
     test = ":redis_smoke_test",
+)
+
+sh_test(
+    name = "env_smoke_test",
+    srcs = ["env_smoke_test.sh"],
+    tags = ["manual"],
+)
+
+# `env` applies to the test action, so the inner test sees it too. `test_env`
+# applies to the inner test only and wins on collision.
+systemtest(
+    name = "env_test",
+    env = {
+        "FROM_ENV": "env",
+        "OVERRIDDEN": "env",
+    },
+    env_inherit = ["FROM_HOST"],
+    fixtures = [":redis"],
+    test = ":env_smoke_test",
+    test_env = {"OVERRIDDEN": "test_env"},
+)
+
+# `env_inherit` depends on the host's env, so check what the rule asks Bazel to
+# inherit instead of a value.
+inherited_env(
+    name = "env_test_inherited",
+    testonly = True,
+    target = ":env_test",
+)
+
+sh_test(
+    name = "env_inherit_test",
+    srcs = ["env_inherit_test.sh"],
+    args = ["$(location :env_test_inherited)"],
+    data = [":env_test_inherited"],
 )
 
 # Phase 3 gate: a standalone runner extension, always-on (empty consumes), that
